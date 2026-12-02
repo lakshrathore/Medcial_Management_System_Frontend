@@ -12,11 +12,13 @@
     "socket.io-client": "^4.6.1",
     "leaflet": "^1.9.4",
     "react-leaflet": "^4.2.1",
-    "lucide-react": "^0.263.1"
+    "lucide-react": "^0.263.1",
+    "serve": "^14.2.4"
   },
   "scripts": {
     "start": "react-scripts start",
-    "build": "react-scripts build"
+    "build": "react-scripts build",
+    "start:prod": "serve -s build -l $PORT"
   },
   "browserslist": {
     "production": [">0.2%", "not dead"],
