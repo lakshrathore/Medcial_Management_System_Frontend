@@ -74,10 +74,6 @@ export default function LoginPage() {
             ) : 'Login'}
           </button>
         </form>
-
-        <div className="mt-4 text-center">
-          <p className="text-slate-500 text-xs">Admin: admin / admin123</p>
-        </div>
       </div>
     </div>
   );

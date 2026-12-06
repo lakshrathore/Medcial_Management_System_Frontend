@@ -20,11 +20,21 @@ export const isVideo = (v) => /\.(mp4|webm)(\?|#|$)/i.test(String(v || ''));
 
 /** Small preview of an uploaded image or video */
 export function MediaThumb({ value, className = 'w-full h-full object-cover', fit }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [value]);
   if (!value) return null;
+  if (failed) {
+    return (
+      <span className="w-full h-full flex flex-col items-center justify-center gap-1 text-center px-2 bg-red-950/40 text-red-300 text-[11px] leading-tight"
+        title={imgUrl(value)}>
+        <span className="text-base">⚠️</span>File not found – upload again
+      </span>
+    );
+  }
   const cls = fit ? className.replace('object-cover', fit) : className;
   return isVideo(value)
-    ? <video src={imgUrl(value)} className={cls} muted loop autoPlay playsInline preload="metadata" />
-    : <img src={imgUrl(value)} alt="" className={cls} loading="lazy" />;
+    ? <video src={imgUrl(value)} className={cls} muted loop autoPlay playsInline preload="metadata" onError={() => setFailed(true)} />
+    : <img src={imgUrl(value)} alt="" className={cls} loading="lazy" onError={() => setFailed(true)} />;
 }
 
 export function Spinner() {
