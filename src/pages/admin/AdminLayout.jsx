@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
@@ -31,14 +31,27 @@ const navItems = [
   { path: '/admin/settings', label: 'Settings', icon: '⚙️' },
 ];
 
-export default function AdminLayout() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+/**
+ * Defined at module level on purpose: a component declared inside AdminLayout
+ * gets a new identity on every render, so React remounted the whole sidebar
+ * (and reset its scroll to the top) on every navigation.
+ */
+function SidebarContent({ user, onNavigate, onLogout }) {
+  const navRef = useRef(null);
 
-  const handleLogout = () => { logout(); navigate('/login'); };
+  // On mount only: bring the active item into view if it is outside the visible area.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector('[aria-current="page"]');
+    if (!active) return;
+    const n = nav.getBoundingClientRect();
+    const a = active.getBoundingClientRect();
+    if (a.top < n.top || a.bottom > n.bottom) {
+      nav.scrollTop += a.top - n.top - (n.height - a.height) / 2;
+    }
+  }, []);
 
-  const SidebarContent = () => (
+  return (
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="p-4 border-b border-slate-700">
@@ -52,7 +65,7 @@ export default function AdminLayout() {
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 overflow-y-auto p-3 space-y-0.5">
+      <nav ref={navRef} className="flex-1 overflow-y-auto p-3 space-y-0.5">
         {navItems.map((item, i) => {
           if (item.divider) return (
             <div key={i} className="pt-4 pb-1 px-2">
@@ -64,7 +77,7 @@ export default function AdminLayout() {
               key={item.path}
               to={item.path}
               end={item.end}
-              onClick={() => setSidebarOpen(false)}
+              onClick={onNavigate}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
                   isActive ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-700 hover:text-white'
@@ -85,7 +98,7 @@ export default function AdminLayout() {
             <div className="text-white text-sm font-medium">{user?.name}</div>
             <div className="text-slate-400 text-xs">Administrator</div>
           </div>
-          <button onClick={handleLogout} className="p-2 text-slate-400 hover:text-red-400 transition rounded-lg hover:bg-slate-700" title="Logout">
+          <button onClick={onLogout} className="p-2 text-slate-400 hover:text-red-400 transition rounded-lg hover:bg-slate-700" title="Logout">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
             </svg>
@@ -94,12 +107,20 @@ export default function AdminLayout() {
       </div>
     </div>
   );
+}
+
+export default function AdminLayout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const handleLogout = () => { logout(); navigate('/login'); };
 
   return (
     <div className="flex h-screen bg-slate-900 overflow-hidden">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex w-56 flex-shrink-0 bg-slate-800 border-r border-slate-700 flex-col">
-        <SidebarContent />
+        <SidebarContent user={user} onLogout={handleLogout} onNavigate={() => setSidebarOpen(false)} />
       </aside>
 
       {/* Mobile Sidebar */}
@@ -107,7 +128,7 @@ export default function AdminLayout() {
         <div className="md:hidden fixed inset-0 z-50 flex">
           <div className="fixed inset-0 bg-black/60" onClick={() => setSidebarOpen(false)} />
           <aside className="relative w-64 bg-slate-800 border-r border-slate-700 flex flex-col">
-            <SidebarContent />
+            <SidebarContent user={user} onLogout={handleLogout} onNavigate={() => setSidebarOpen(false)} />
           </aside>
         </div>
       )}
