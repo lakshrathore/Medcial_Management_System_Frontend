@@ -8,7 +8,7 @@ import {
 
 const GROUPS = {
   branding: 'Branding', contact: 'Contact', cta: 'Call to action', footer: 'Footer',
-  social: 'Social links', seo: 'SEO', theme: 'Colours', features: 'Features', shop: 'Online shop',
+  social: 'Social links', seo: 'SEO', theme: 'Colours', features: 'Features', shop: 'Online shop', app: 'Mobile app',
 };
 
 const UPI_RE = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/;

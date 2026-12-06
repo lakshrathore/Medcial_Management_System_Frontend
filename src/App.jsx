@@ -36,6 +36,7 @@ import LoginPage from './pages/LoginPage';
 import SiteLayout from './site/SiteLayout';
 import PageView, { ProductDetail } from './site/PageView';
 import { CartPage, CheckoutPage, OrderPage, TrackOrderPage } from './site/shop';
+import { DownloadAppPage } from './site/appDownload';
 
 // Website CMS (admin)
 import WebsiteDashboard from './pages/admin/website/WebsiteDashboard';
@@ -130,6 +131,7 @@ function AppRoutes() {
         <Route path="checkout" element={<CheckoutPage />} />
         <Route path="order/:orderNo" element={<OrderPage />} />
         <Route path="track-order" element={<TrackOrderPage />} />
+        <Route path="download-app" element={<DownloadAppPage />} />
         <Route path=":slug" element={<PageView />} />
         <Route path="*" element={<PageView slug="__not-found__" />} />
       </Route>

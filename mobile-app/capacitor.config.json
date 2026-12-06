@@ -1,0 +1,16 @@
+{
+  "appId": "com.briovetpharma.app",
+  "appName": "Brio Vet Pharma",
+  "webDir": "www",
+  "server": {
+    "url": "https://www.briovetpharma.com",
+    "errorPath": "offline.html",
+    "cleartext": false
+  },
+  "android": {
+    "appendUserAgent": "BrioVetApp/1.0",
+    "backgroundColor": "#052319",
+    "allowMixedContent": false,
+    "adjustMarginsForEdgeToEdge": "auto"
+  }
+}

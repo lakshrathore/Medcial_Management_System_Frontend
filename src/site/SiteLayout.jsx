@@ -6,6 +6,7 @@ import { SmartLink, InlineHtml, Loading } from './components';
 import { img, telHref, waHref } from './lib';
 import { CartProvider } from './CartContext';
 import { CartLink } from './shop';
+import { AppBanner, FooterApp, isInApp } from './appDownload';
 
 const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
 
@@ -104,6 +105,7 @@ function Footer() {
             {s.phone_secondary && <a href={telHref(s.phone_secondary)}>{s.phone_secondary}</a>}
             {s.email && <a href={`mailto:${s.email}`}>{s.email}</a>}
             {s.address && <p>{s.address}</p>}
+            <FooterApp />
           </div>
         </div>
         {s.copyright && <p className="copy">{s.copyright}</p>}
@@ -173,7 +175,7 @@ function Chrome() {
   if (!loaded) return <div className="bv"><Loading /></div>;
 
   return (
-    <div className={`bv ${showBar ? 'has-bar' : ''}`} style={theme}>
+    <div className={`bv ${showBar ? 'has-bar' : ''} ${isInApp() ? 'in-app' : ''}`} style={theme}>
       <Header />
       <main><Outlet /></main>
       <Footer />
@@ -185,6 +187,7 @@ function Chrome() {
           {nav.mobile_bar.map((i) => <SmartLink key={i.id} to={i.url} newTab={!!i.open_new_tab}>{i.label}</SmartLink>)}
         </div>
       )}
+      <AppBanner />
       <Lightbox />
     </div>
   );

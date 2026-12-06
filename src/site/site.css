@@ -432,3 +432,33 @@
 }
 .bv .upi .rt { margin-top: 12px; }
 @media (max-width: 600px) { .bv .upi .rt { text-align: left; } }
+
+/* ═══ Android app download ══════════════════════════════════════════════════ */
+.bv .apk-btn { display: inline-flex; align-items: center; gap: 8px; }
+.bv .btn.big { padding: 16px 30px; font-size: 1.05rem; }
+.bv footer.ft .ft-app { margin-top: 16px; display: grid; gap: 8px; justify-items: start; }
+.bv footer.ft .ft-app .btn { display: inline-flex; padding: 10px 18px; font-size: .88rem; color: #1d1602; }
+.bv footer.ft .ft-app a:not(.btn) { color: var(--gold); font-weight: 600; font-size: .85rem; }
+.bv .app-steps { margin-top: 30px; display: grid; gap: 18px; }
+.bv .app-steps li { display: flex; gap: 16px; align-items: flex-start; }
+.bv .app-steps .num { flex-shrink: 0; margin: 0; width: 40px; height: 40px; border-radius: 12px; }
+.bv .app-steps h3 { margin: 4px 0 2px; }
+.bv .app-steps p { color: var(--mut); }
+.bv .qr-card { display: grid; justify-items: center; gap: 8px; }
+.bv .qr-card:hover { transform: none; }
+.bv .qr-card img { width: 220px; height: 220px; border-radius: 14px; border: 1px solid #e3ece6; padding: 8px; background: #fff; }
+.bv .qr-card h3 { margin-top: 8px; }
+.bv .appbar {
+  position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 35; display: flex; align-items: center; gap: 10px;
+  background: #fff; border-radius: 18px; padding: 10px 10px 10px 12px; box-shadow: 0 14px 34px -8px #0006; border: 1px solid #e3ece6;
+  animation: bvup .5s both;
+}
+.bv.has-bar .appbar { bottom: 84px; }
+.bv .appbar img { width: 42px; height: 42px; object-fit: contain; border-radius: 10px; background: var(--mint); padding: 4px; }
+.bv .appbar div { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.bv .appbar b { font-size: .92rem; }
+.bv .appbar span { font-size: .78rem; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bv .appbar .btn { padding: 9px 16px; font-size: .85rem; box-shadow: none; }
+.bv .appbar button { background: none; border: 0; color: var(--mut); font-size: 1rem; padding: 6px; cursor: pointer; }
+@media (min-width: 821px) { .bv .appbar { display: none; } }
+@media (max-width: 820px) { .bv .app-dl .qr-card { display: none; } }
