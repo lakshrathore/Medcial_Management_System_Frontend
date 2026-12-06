@@ -32,7 +32,9 @@
   background: color-mix(in srgb, var(--g9) 85%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border: 1px solid #ffffff1f; border-radius: 99px; padding: 0 14px 0 26px; box-shadow: 0 12px 34px -14px #0008;
 }
-.bv .logo img { height: 40px; width: auto; }
+.bv .logo img { height: 44px; width: auto; max-width: 240px; object-fit: contain; }
+.bv .logo img.badge { height: 58px; background: #fff; border-radius: 12px; padding: 5px 10px; box-shadow: 0 4px 14px -6px #0006; }
+.bv footer.ft .logo img.badge { height: 72px; max-width: 280px; padding: 7px 12px; }
 .bv .word { font: 800 1.35rem 'Outfit', sans-serif; color: #fff; white-space: nowrap; }
 .bv .word em { font-style: normal; color: var(--gold); }
 .bv nav.mn { display: flex; gap: 6px; align-items: center; font-size: .92rem; font-weight: 600; }
@@ -58,7 +60,8 @@
   .bv nav.mn.open { display: flex; }
   .bv .dd > div { position: static; display: block; background: none; color: #cfe3d8; box-shadow: none; padding: 4px 0 0 14px; }
   .bv .dd > div a:hover, .bv .dd > div a.on { background: #ffffff14; color: var(--gold) !important; }
-  .bv .logo img { height: 40px; }
+  .bv .logo img { height: 40px; max-width: 170px; }
+  .bv .logo img.badge { height: 48px; padding: 4px 8px; max-width: 190px; }
 }
 
 /* Buttons */
