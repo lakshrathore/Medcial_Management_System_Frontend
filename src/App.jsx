@@ -32,6 +32,23 @@ import FieldVisitsPage from './pages/field/FieldVisitsPage';
 // Login
 import LoginPage from './pages/LoginPage';
 
+// Public website
+import SiteLayout from './site/SiteLayout';
+import PageView, { ProductDetail } from './site/PageView';
+
+// Website CMS (admin)
+import WebsiteDashboard from './pages/admin/website/WebsiteDashboard';
+import BannersPage from './pages/admin/website/BannersPage';
+import WebPagesPage from './pages/admin/website/WebPagesPage';
+import PageEditorPage from './pages/admin/website/PageEditorPage';
+import WebProductsPage from './pages/admin/website/WebProductsPage';
+import WebGalleryPage from './pages/admin/website/WebGalleryPage';
+import WebPostsPage from './pages/admin/website/WebPostsPage';
+import { TestimonialsPage, PartnersPage, CertificatesPage } from './pages/admin/website/SimpleContentPages';
+import NavigationPage from './pages/admin/website/NavigationPage';
+import SiteSettingsPage from './pages/admin/website/SiteSettingsPage';
+import EnquiriesPage from './pages/admin/website/EnquiriesPage';
+
 function ProtectedRoute({ children, roles }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" />;
@@ -70,6 +87,19 @@ function AppRoutes() {
         <Route path="field-tracking" element={<FieldTrackingPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="website" element={<WebsiteDashboard />} />
+        <Route path="website/banners" element={<BannersPage />} />
+        <Route path="website/pages" element={<WebPagesPage />} />
+        <Route path="website/pages/:id" element={<PageEditorPage />} />
+        <Route path="website/products" element={<WebProductsPage />} />
+        <Route path="website/gallery" element={<WebGalleryPage />} />
+        <Route path="website/posts" element={<WebPostsPage />} />
+        <Route path="website/testimonials" element={<TestimonialsPage />} />
+        <Route path="website/partners" element={<PartnersPage />} />
+        <Route path="website/certificates" element={<CertificatesPage />} />
+        <Route path="website/navigation" element={<NavigationPage />} />
+        <Route path="website/settings" element={<SiteSettingsPage />} />
+        <Route path="website/enquiries" element={<EnquiriesPage />} />
       </Route>
 
       {/* PRODUCTION WORKER ROUTES */}
@@ -85,10 +115,13 @@ function AppRoutes() {
         <Route path="visits" element={<FieldVisitsPage />} />
       </Route>
 
-      <Route path="/" element={
-        <Navigate to={user ? (user.role === 'admin' ? '/admin' : user.role === 'worker' ? '/worker' : '/field') : '/login'} />
-      } />
-      <Route path="*" element={<Navigate to="/" />} />
+      {/* PUBLIC WEBSITE (fully CMS driven) */}
+      <Route path="/" element={<SiteLayout />}>
+        <Route index element={<PageView slug="home" />} />
+        <Route path="products/:slug" element={<ProductDetail />} />
+        <Route path=":slug" element={<PageView />} />
+        <Route path="*" element={<PageView slug="__not-found__" />} />
+      </Route>
     </Routes>
   );
 }
