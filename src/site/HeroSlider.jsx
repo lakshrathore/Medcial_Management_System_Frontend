@@ -4,6 +4,20 @@ import { img } from './lib';
 
 const FALLBACK = `${process.env.PUBLIC_URL || ''}/site/landscape.svg`;
 
+/** Muted looping background video; only the visible slide plays. */
+function HeroVideo({ src, poster, active }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (active) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause();
+  }, [active]);
+  return (
+    <video ref={ref} className="bg vid" src={src} poster={poster || undefined}
+      muted loop playsInline autoPlay={active} preload={active ? 'auto' : 'metadata'} aria-hidden="true" />
+  );
+}
+
 export default function HeroSlider({ banners, interval = 6500 }) {
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -27,9 +41,11 @@ export default function HeroSlider({ banners, interval = 6500 }) {
   }, [idx, count, paused, go, interval]);
 
   if (!count) return null;
+  const cur = banners[idx] || banners[0];
+  const natural = !!cur?.video && cur.video_fit === 'full';
 
   return (
-    <div className="h2x" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+    <div className={`h2x ${natural ? 'natural' : ''}`} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
       onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
       onTouchEnd={(e) => {
         if (touch.current === null) return;
@@ -40,9 +56,13 @@ export default function HeroSlider({ banners, interval = 6500 }) {
       {banners.map((b, i) => {
         const src = img(mobile && b.mobile_image ? b.mobile_image : b.image);
         const Title = i === 0 ? 'h1' : 'h2';
+        const cls = ['slide', i === idx && 'act', b.video && b.video_fit === 'full' && 'natural', b.video && !Number(b.show_overlay) && 'no-ov']
+          .filter(Boolean).join(' ');
         return (
-          <div key={b.id} className={`slide ${i === idx ? 'act' : ''}`} aria-hidden={i !== idx}>
-            <div className="bg" style={{ backgroundImage: `url("${src}"), url("${FALLBACK}")` }} />
+          <div key={b.id} className={cls} aria-hidden={i !== idx}>
+            {b.video
+              ? <HeroVideo src={img(b.video)} poster={b.image ? src : ''} active={i === idx} />
+              : <div className="bg" style={{ backgroundImage: `url("${src}"), url("${FALLBACK}")` }} />}
             <div className="ov" />
             <div className="w">
               {b.pill_text && <span className="pill"><i />{b.pill_text}</span>}

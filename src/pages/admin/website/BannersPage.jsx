@@ -1,9 +1,32 @@
 import React from 'react';
 import { CrudManager, PageTitle } from './ui';
 
-const fields = [
-  { name: 'image', label: 'Banner image (desktop)', type: 'image', required: true, help: 'Wide landscape photo, ideally 1920×1080 or larger, under 5 MB.' },
-  { name: 'mobile_image', label: 'Mobile image (optional)', type: 'image', aspect: 'aspect-[3/4]', help: 'Portrait version for phones. If empty, the desktop image is used.' },
+const hasVideo = (v) => !!v.video;
+
+const fields = (v) => [
+  {
+    name: 'video', label: '3D / video banner (optional)', type: 'video',
+    help: 'MP4 or WEBM, up to 50 MB. Plays automatically, muted and looping, like a 3D animated banner. Keep it short (5–20 s) and compressed so it loads fast.',
+  },
+  {
+    name: 'image', label: hasVideo(v) ? 'Cover image (shown while the video loads)' : 'Banner image (desktop)', type: 'image', required: !hasVideo(v),
+    help: hasVideo(v) ? 'Optional. Use a frame of the video.' : 'Wide landscape photo, ideally 1920×1080 or larger, under 5 MB.',
+  },
+  {
+    name: 'mobile_image', label: 'Mobile image (optional)', type: 'image', aspect: 'aspect-[3/4]',
+    help: 'Portrait version for phones. If empty, the desktop image is used.', hidden: hasVideo,
+  },
+  {
+    name: 'video_fit', label: 'Video size', type: 'select', allowEmpty: false, half: true, hidden: (x) => !hasVideo(x),
+    options: [
+      { value: 'cover', label: 'Fill the banner (edges may be cropped)' },
+      { value: 'full', label: 'Show the whole video (banner takes the video\'s height)' },
+    ],
+  },
+  {
+    name: 'show_overlay', label: 'Dark shade behind the text', type: 'bool', half: true, hidden: (x) => !hasVideo(x),
+    help: 'Switch off to show the video in its original colours (best when the slide has no text).',
+  },
   { name: 'pill_text', label: 'Small badge text', placeholder: 'Animal health partner since 2013' },
   { name: 'title', label: 'Heading (white)', half: true, placeholder: 'Healthier cattle.' },
   { name: 'highlight', label: 'Heading line 2 (gold)', half: true, placeholder: 'Stronger dairy farms.' },
@@ -18,17 +41,18 @@ export default function BannersPage() {
   return (
     <div>
       <PageTitle title="Banners / Hero Slider"
-        subtitle="Slides shown at the top of the home page. Drag to change order, switch off to hide, or click a slide to replace its image and text. With more than one active slide the banner slides automatically." />
+        subtitle="Slides shown at the top of the home page: a photo, or a 3D / animated video. Drag to change order, switch off to hide, or click a slide to replace its image, video and text. With more than one active slide the banner slides automatically." />
       <CrudManager
         entity="banners"
         fields={fields}
+        defaults={{ video_fit: 'cover', show_overlay: 1 }}
         layout="grid"
-        thumb="image"
+        thumb={(b) => b.video || b.image}
         title="Slides"
         addLabel="+ Add slide"
         emptyText="No slides yet. Add one to show the hero banner."
-        itemTitle={(b) => [b.title, b.highlight].filter(Boolean).join(' ') || 'Untitled slide'}
-        itemSubtitle={(b) => b.pill_text || b.subtitle || ''}
+        itemTitle={(b) => [b.title, b.highlight].filter(Boolean).join(' ') || (b.video ? 'Video slide' : 'Untitled slide')}
+        itemSubtitle={(b) => (b.video ? '🎬 Video' : '') + (b.pill_text || b.subtitle ? `${b.video ? ' · ' : ''}${b.pill_text || b.subtitle}` : '')}
       />
     </div>
   );

@@ -99,6 +99,18 @@
 .bv .h2x .arr { position: absolute; z-index: 5; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; border: 1px solid #ffffff33; background: #05231966; color: #fff; font-size: 1.3rem; cursor: pointer; backdrop-filter: blur(6px); }
 .bv .h2x .arr:hover { background: var(--gold); color: #1d1602; }
 .bv .h2x .arr.l { left: 18px; } .bv .h2x .arr.r { right: 18px; }
+/* Video / 3D banners */
+.bv .h2x video.bg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bv .h2x .slide.act video.bg { animation: none; }
+.bv .h2x .slide.no-ov .ov { display: none; }
+/* "Show the whole video": the banner takes the video's height, clear of the fixed header and the stats card */
+.bv .h2x.natural { min-height: 0; }
+.bv .h2x.natural .slide:not(.act) { position: absolute; inset: 0; }
+.bv .h2x .slide.natural { display: block; padding: 96px 0 104px; }
+.bv .h2x .slide.natural video.bg { position: relative; inset: auto; height: auto; }
+.bv .h2x .slide.natural .w { position: absolute; inset: 96px 0 104px; padding: 0; }
+.bv .h2x.natural .dots { bottom: 78px; }
+@media (prefers-reduced-motion: reduce) { .bv .h2x video.bg { animation: none; } }
 
 /* Page header */
 .bv .ph {

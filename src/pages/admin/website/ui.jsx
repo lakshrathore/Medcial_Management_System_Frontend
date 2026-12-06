@@ -16,6 +16,16 @@ export const card = 'bg-slate-800 border border-slate-700 rounded-2xl';
 export const cms = (path) => `/api/cms${path}`;
 export const imgUrl = (v) => (v ? getFileUrl(v) : '');
 export const errMsg = (e, fallback = 'Something went wrong') => e?.response?.data?.message || fallback;
+export const isVideo = (v) => /\.(mp4|webm)(\?|#|$)/i.test(String(v || ''));
+
+/** Small preview of an uploaded image or video */
+export function MediaThumb({ value, className = 'w-full h-full object-cover', fit }) {
+  if (!value) return null;
+  const cls = fit ? className.replace('object-cover', fit) : className;
+  return isVideo(value)
+    ? <video src={imgUrl(value)} className={cls} muted loop autoPlay playsInline preload="metadata" />
+    : <img src={imgUrl(value)} alt="" className={cls} loading="lazy" />;
+}
 
 export function Spinner() {
   return <div className="flex justify-center py-12"><div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>;
@@ -88,7 +98,14 @@ export async function uploadImages(fileList) {
 }
 
 /** Upload / preview / replace / remove an image, or paste a URL */
-export function ImageField({ value, onChange, aspect = 'aspect-video', compact }) {
+const ACCEPT = {
+  image: 'image/png,image/jpeg,image/webp,image/gif,image/avif,image/x-icon',
+  video: 'video/mp4,video/webm',
+};
+
+export function ImageField({
+  value, onChange, aspect = 'aspect-video', compact, kind = 'image',
+}) {
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const [showUrl, setShowUrl] = useState(false);
@@ -99,7 +116,7 @@ export function ImageField({ value, onChange, aspect = 'aspect-video', compact }
     try {
       const [file] = await uploadImages([files[0]]);
       onChange(file);
-      toast.success('Image uploaded – remember to Save');
+      toast.success(`${kind === 'video' ? 'Video' : 'Image'} uploaded – remember to Save`);
     } catch (e) { toast.error(errMsg(e, 'Upload failed')); }
     setBusy(false);
   };
@@ -111,10 +128,14 @@ export function ImageField({ value, onChange, aspect = 'aspect-video', compact }
         onClick={() => input.current?.click()}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files); }}
-        title="Click or drop an image">
-        {busy ? <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-          : value ? <img src={imgUrl(value)} alt="" className="w-full h-full object-contain" />
-            : <span className="text-slate-500 text-xs text-center px-2">Click or drop image</span>}
+        title={`Click or drop ${kind === 'video' ? 'a video' : 'an image'}`}>
+        {busy ? (
+          <div className="flex flex-col items-center gap-1">
+            <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+            {kind === 'video' && <span className="text-slate-500 text-[10px]">Uploading…</span>}
+          </div>
+        ) : value ? <MediaThumb value={value} fit="object-contain" />
+          : <span className="text-slate-500 text-xs text-center px-2">Click or drop {kind === 'video' ? 'video (MP4)' : 'image'}</span>}
       </div>
       <div className="flex flex-col gap-2 min-w-0 flex-1">
         <div className="flex gap-2 flex-wrap">
@@ -125,7 +146,7 @@ export function ImageField({ value, onChange, aspect = 'aspect-video', compact }
         {showUrl && <input className={inputCls} value={value || ''} placeholder="https://…" onChange={(e) => onChange(e.target.value)} />}
         {value && !showUrl && <span className="text-slate-500 text-xs truncate">{String(value).split('/').pop()}</span>}
       </div>
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/x-icon" hidden
+      <input ref={input} type="file" accept={ACCEPT[kind] || ACCEPT.image} hidden
         onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
     </div>
   );
@@ -148,6 +169,7 @@ export function Field({ f, value, onChange }) {
     case 'textarea': case 'richtext': case 'list':
       return <textarea {...common} rows={f.rows || (f.type === 'list' ? 5 : 4)} />;
     case 'image': return <ImageField value={value} onChange={onChange} aspect={f.aspect} />;
+    case 'video': return <ImageField value={value} onChange={onChange} aspect={f.aspect} kind="video" />;
     case 'bool': return <Toggle checked={!!Number(value) || value === true} onChange={(v) => onChange(v ? 1 : 0)} label={f.toggleLabel} />;
     case 'number': return <input {...common} type="number" onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />;
     case 'color':
@@ -315,7 +337,7 @@ export function CrudManager({
           {items.map((item, idx) => (
             <div key={item.id} {...dragProps(idx)} className={`${card} overflow-hidden ${item.is_active ? '' : 'opacity-50'}`}>
               <div className="aspect-video bg-slate-900 cursor-pointer" onClick={() => openEdit(item)}>
-                {thumb && item[thumb] && <img src={imgUrl(item[thumb])} alt="" className="w-full h-full object-cover" loading="lazy" />}
+                {thumb && <MediaThumb value={typeof thumb === 'function' ? thumb(item) : item[thumb]} />}
               </div>
               <div className="p-3">
                 <div className="text-white text-sm font-medium truncate">{itemTitle(item) || '—'}</div>
@@ -333,7 +355,7 @@ export function CrudManager({
               {sortable && <span className="text-slate-500 cursor-grab select-none" title="Drag to reorder">⠿</span>}
               {thumb && (
                 <div className="w-14 h-10 rounded-lg bg-slate-900 overflow-hidden shrink-0">
-                  {item[thumb] && <img src={imgUrl(item[thumb])} alt="" className="w-full h-full object-cover" loading="lazy" />}
+                  <MediaThumb value={typeof thumb === 'function' ? thumb(item) : item[thumb]} />
                 </div>
               )}
               <button className="min-w-0 flex-1 text-left" onClick={() => openEdit(item)}>
