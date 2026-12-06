@@ -181,7 +181,15 @@ export function Field({ f, value, onChange }) {
     case 'image': return <ImageField value={value} onChange={onChange} aspect={f.aspect} />;
     case 'video': return <ImageField value={value} onChange={onChange} aspect={f.aspect} kind="video" />;
     case 'bool': return <Toggle checked={!!Number(value) || value === true} onChange={(v) => onChange(v ? 1 : 0)} label={f.toggleLabel} />;
-    case 'number': return <input {...common} type="number" onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />;
+    case 'number': return <input {...common} type="number" step="any" min={f.min} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />;
+    case 'money':
+      return (
+        <div className="relative">
+          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₹</span>
+          <input {...common} className={`${inputCls} pl-7`} type="number" step="0.01" min="0" onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />
+        </div>
+      );
+    case 'date': return <input {...common} type="date" value={value ? String(value).slice(0, 10) : ''} />;
     case 'color':
       return (
         <div className="flex gap-2 items-center">

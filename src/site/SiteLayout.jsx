@@ -4,6 +4,8 @@ import './site.css';
 import { SiteProvider, useSite } from './SiteContext';
 import { SmartLink, InlineHtml, Loading } from './components';
 import { img, telHref, waHref } from './lib';
+import { CartProvider } from './CartContext';
+import { CartLink } from './shop';
 
 const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
 
@@ -40,6 +42,7 @@ function Header() {
     <header className="hd">
       <div className="w">
         <SmartLink className="logo" to="/" aria-label={settings.site_name}><Logo settings={settings} eager /></SmartLink>
+        <CartLink />
         <button className="burger" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>☰</button>
         <nav className={`mn ${open ? 'open' : ''}`}>
           {(nav.header || []).map((item) => {
@@ -188,5 +191,5 @@ function Chrome() {
 }
 
 export default function SiteLayout() {
-  return <SiteProvider><Chrome /></SiteProvider>;
+  return <SiteProvider><CartProvider><Chrome /></CartProvider></SiteProvider>;
 }

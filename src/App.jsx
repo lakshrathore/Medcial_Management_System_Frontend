@@ -35,6 +35,7 @@ import LoginPage from './pages/LoginPage';
 // Public website
 import SiteLayout from './site/SiteLayout';
 import PageView, { ProductDetail } from './site/PageView';
+import { CartPage, CheckoutPage, OrderPage, TrackOrderPage } from './site/shop';
 
 // Website CMS (admin)
 import WebsiteDashboard from './pages/admin/website/WebsiteDashboard';
@@ -48,6 +49,8 @@ import { TestimonialsPage, PartnersPage, CertificatesPage } from './pages/admin/
 import NavigationPage from './pages/admin/website/NavigationPage';
 import SiteSettingsPage from './pages/admin/website/SiteSettingsPage';
 import EnquiriesPage from './pages/admin/website/EnquiriesPage';
+import ShopOrdersPage from './pages/admin/website/ShopOrdersPage';
+import { DeliveryOptionsPage, CouponsPage } from './pages/admin/website/ShopSetupPages';
 
 function ProtectedRoute({ children, roles }) {
   const { user } = useAuth();
@@ -98,8 +101,12 @@ function AppRoutes() {
         <Route path="website/partners" element={<PartnersPage />} />
         <Route path="website/certificates" element={<CertificatesPage />} />
         <Route path="website/navigation" element={<NavigationPage />} />
-        <Route path="website/settings" element={<SiteSettingsPage />} />
+        <Route path="website/settings" element={<SiteSettingsPage key="site" />} />
         <Route path="website/enquiries" element={<EnquiriesPage />} />
+        <Route path="website/shop-orders" element={<ShopOrdersPage />} />
+        <Route path="website/delivery" element={<DeliveryOptionsPage />} />
+        <Route path="website/coupons" element={<CouponsPage />} />
+        <Route path="website/shop-settings" element={<SiteSettingsPage only="shop" key="shop" />} />
       </Route>
 
       {/* PRODUCTION WORKER ROUTES */}
@@ -119,6 +126,10 @@ function AppRoutes() {
       <Route path="/" element={<SiteLayout />}>
         <Route index element={<PageView slug="home" />} />
         <Route path="products/:slug" element={<ProductDetail />} />
+        <Route path="cart" element={<CartPage />} />
+        <Route path="checkout" element={<CheckoutPage />} />
+        <Route path="order/:orderNo" element={<OrderPage />} />
+        <Route path="track-order" element={<TrackOrderPage />} />
         <Route path=":slug" element={<PageView />} />
         <Route path="*" element={<PageView slug="__not-found__" />} />
       </Route>

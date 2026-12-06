@@ -10,6 +10,15 @@ const blockFields = [
   { name: 'list_text', label: 'Tick list', type: 'list', rows: 7 },
 ];
 
+const packFields = [
+  { name: 'label', label: 'Pack size', required: true, half: true, placeholder: '100 ml / 10 boluses / 1 kg' },
+  { name: 'sku', label: 'Code / SKU (optional)', half: true },
+  { name: 'price', label: 'Selling price', type: 'money', required: true, half: true },
+  { name: 'mrp', label: 'MRP (optional)', type: 'money', half: true, help: 'If higher than the price, shown struck out with % off' },
+  { name: 'in_stock', label: 'In stock', type: 'bool', toggleLabel: 'Customers can order this pack' },
+];
+const money = (v) => `₹${Number(v).toLocaleString('en-IN')}`;
+
 const categoryFields = [
   { name: 'name', label: 'Name (filter chip / tag)', required: true, half: true, placeholder: 'Injection' },
   { name: 'slug', label: 'Address', half: true, help: 'Used in /products?category=… Empty = from name.' },
@@ -65,13 +74,19 @@ function ProductList({ categories }) {
         modalSize="xl"
         sortable={!cat && !search}
         itemTitle={(p) => p.name}
-        itemSubtitle={(p) => [p.category_name || 'No category', p.is_featured ? '★ Featured' : '', p.block_count ? `${p.block_count} detail card(s)` : ''].filter(Boolean).join(' · ')}
+        itemSubtitle={(p) => [p.category_name || 'No category', p.pack_count ? `🛒 ${p.pack_count} pack(s) from ${money(p.price_from)}` : 'not for sale online', p.is_featured ? '★ Featured' : '', p.block_count ? `${p.block_count} detail card(s)` : ''].filter(Boolean).join(' · ')}
       >
         {(p) => (
           <div>
             <div className="flex justify-between items-center mb-3">
               <span className="text-slate-400 text-xs">Detail page: cards shown under the composition (e.g. Indications, Benefits)</span>
               <a className={btn.ghost} href={`/products/${p.slug}`} target="_blank" rel="noreferrer">View ↗</a>
+            </div>
+            <div className="mb-6 p-4 rounded-2xl border border-emerald-700/50 bg-emerald-900/10">
+              <CrudManager entity="product-packs" query={{ product_id: p.id }} fields={packFields} title="🛒 Pack sizes & prices (online shop)" addLabel="+ Add pack"
+                modalSize="md" defaults={{ in_stock: 1 }} emptyText="No packs yet: this product cannot be ordered online. Add a pack size with its price to sell it."
+                itemTitle={(k) => k.label}
+                itemSubtitle={(k) => [money(k.price), k.mrp && Number(k.mrp) > Number(k.price) ? `MRP ${money(k.mrp)}` : '', k.in_stock ? 'In stock' : '⛔ Out of stock', k.sku].filter(Boolean).join(' · ')} />
             </div>
             <CrudManager entity="product-blocks" query={{ product_id: p.id }} fields={blockFields} title="Detail cards" addLabel="+ Add card"
               modalSize="md" itemTitle={(b) => b.title} itemSubtitle={(b) => (b.list_text || '').split('\n').filter(Boolean).length + ' point(s)'} />

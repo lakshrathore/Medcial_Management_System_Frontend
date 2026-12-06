@@ -4,6 +4,7 @@ import { useSite } from './SiteContext';
 import { Loading, SmartLink, RichText, TickText, Img } from './components';
 import { RenderSection, Cta } from './sections';
 import { img, productEnquiry, publicApi } from './lib';
+import { BuyBox } from './shop';
 
 const FALLBACK_HEADER = `${process.env.PUBLIC_URL || ''}/site/landscape.svg`;
 
@@ -129,9 +130,10 @@ export function ProductDetail() {
               {p.composition_eyebrow && <span className="eye">{p.composition_eyebrow}</span>}
               {p.composition_heading && <h2>{p.composition_heading}</h2>}
               {p.composition && <RichText text={`<b>${p.composition}</b>`} />}
+              <BuyBox product={p} />
               <TickText text={p.specs} />
               {enquire && settings.product_enquire_button && (
-                <p style={{ marginTop: 22 }}><SmartLink className="btn dark" to={enquire}>{settings.product_enquire_button}</SmartLink></p>
+                <p style={{ marginTop: 22 }}><SmartLink className={`btn ${p.packs?.length && settings.shop_enabled === '1' ? 'line' : 'dark'}`} to={enquire}>{settings.product_enquire_button}</SmartLink></p>
               )}
             </div>
             <Img src={p.image} alt={p.detail_title || p.name} />

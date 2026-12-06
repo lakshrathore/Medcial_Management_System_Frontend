@@ -5,6 +5,8 @@ import {
   Buttons, Img, RichText, SectionHead, SmartLink, TickList, TickText,
 } from './components';
 import HeroSlider from './HeroSlider';
+import { useCart } from './CartContext';
+import { Price } from './shop';
 import { productEnquiry, publicApi, telHref, waHref } from './lib';
 
 const bgClass = (s) => (s.background === 'mint' ? 'mint' : s.background === 'dark' ? 'dark' : '');
@@ -24,6 +26,7 @@ export function ProductCard({ p, labels }) {
   const { settings } = useSite();
   const details = labels?.details_label || 'View details →';
   const enquire = labels?.enquire_label || 'Ask on WhatsApp →';
+  const shop = useCart()?.enabled;
   return (
     <article className="card prod">
       <div className="im"><Img src={p.image} alt={p.name} /></div>
@@ -31,8 +34,13 @@ export function ProductCard({ p, labels }) {
         {p.category_name && <span className="tag">{p.category_name}</span>}
         <h3>{p.name}</h3>
         {p.short_description && <p>{p.short_description}</p>}
+        {shop && p.price_from !== null && (
+          p.stock_count ? <Price price={p.price_from} mrp={p.mrp_from} from={p.pack_count > 1} /> : <span className="oos-tag">Out of stock</span>
+        )}
         <div className="row">
-          {p.has_details
+          {shop && p.pack_count > 0 && p.stock_count > 0
+            ? <SmartLink to={`/products/${p.slug}`}>{labels?.buy_label || 'Buy now →'}</SmartLink>
+            : p.has_details || p.pack_count > 0
             ? <SmartLink to={`/products/${p.slug}`}>{details}</SmartLink>
             : <SmartLink to={productEnquiry(settings, p)}>{enquire}</SmartLink>}
         </div>

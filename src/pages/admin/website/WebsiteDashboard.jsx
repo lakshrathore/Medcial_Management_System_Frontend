@@ -25,6 +25,23 @@ export default function WebsiteDashboard() {
         <a href="/" target="_blank" rel="noreferrer" className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-medium transition">View website ↗</a>
       </PageTitle>
 
+      <div className="grid sm:grid-cols-2 gap-3 mb-3">
+        <Link to="/admin/website/shop-orders" className={`${card} p-5 flex items-center justify-between hover:border-blue-500 transition`}>
+          <div>
+            <div className="text-slate-400 text-sm">New shop orders</div>
+            <div className="text-3xl font-bold text-white">{data.orders_new ?? 0}<span className="text-slate-500 text-base font-normal"> / {data.orders_total ?? 0} total</span></div>
+          </div>
+          <span className="text-4xl">🛒</span>
+        </Link>
+        <Link to="/admin/website/shop-orders" className={`${card} p-5 flex items-center justify-between hover:border-amber-500 transition ${data.orders_to_verify ? '!border-amber-500/60' : ''}`}>
+          <div>
+            <div className="text-slate-400 text-sm">Payments to verify</div>
+            <div className={`text-3xl font-bold ${data.orders_to_verify ? 'text-amber-300' : 'text-white'}`}>{data.orders_to_verify ?? 0}</div>
+          </div>
+          <span className="text-4xl">💳</span>
+        </Link>
+      </div>
+
       <Link to="/admin/website/enquiries" className={`${card} p-5 flex items-center justify-between mb-5 hover:border-blue-500 transition`}>
         <div>
           <div className="text-slate-400 text-sm">New enquiries</div>

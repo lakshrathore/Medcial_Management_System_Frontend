@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import QRCode from 'qrcode';
 import api from '../../../utils/api';
 import {
   btn, card, cms, errMsg, Field, PageTitle, Spinner, Tabs,
@@ -7,16 +8,42 @@ import {
 
 const GROUPS = {
   branding: 'Branding', contact: 'Contact', cta: 'Call to action', footer: 'Footer',
-  social: 'Social links', seo: 'SEO', theme: 'Colours', features: 'Features',
+  social: 'Social links', seo: 'SEO', theme: 'Colours', features: 'Features', shop: 'Online shop',
 };
+
+const UPI_RE = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/;
+
+/** Test QR for ₹1 so the admin can scan it and check the UPI ID really reaches their account. */
+function UpiPreview({ upiId, payee }) {
+  const [qr, setQr] = useState('');
+  const id = String(upiId || '').trim();
+  const valid = UPI_RE.test(id);
+  useEffect(() => {
+    if (!valid) { setQr(''); return; }
+    const uri = `upi://pay?${new URLSearchParams({ pa: id, pn: payee || id, am: '1.00', cu: 'INR', tn: 'Test payment' })}`;
+    QRCode.toDataURL(uri, { width: 320, margin: 1 }).then(setQr).catch(() => setQr(''));
+  }, [id, payee, valid]);
+  return (
+    <div className={`${card} p-5 mb-4 flex flex-wrap gap-5 items-center`}>
+      {qr ? <img src={qr} alt="UPI test QR" className="w-40 h-40 rounded-xl bg-white p-1" /> : <div className="w-40 h-40 rounded-xl bg-slate-900 grid place-items-center text-slate-500 text-xs text-center p-3">Enter a UPI ID to see the QR</div>}
+      <div className="flex-1 min-w-[14rem] text-sm">
+        <div className="text-white font-semibold mb-1">UPI QR preview</div>
+        {!id && <p className="text-amber-300">⚠️ No UPI ID set: online ordering stays OFF until you add one below.</p>}
+        {id && !valid && <p className="text-red-300">This does not look like a UPI ID (it should look like name@bank).</p>}
+        {valid && <p className="text-slate-300">Pays <b className="text-white">{payee || id}</b> at <span className="font-mono text-white">{id}</span>.</p>}
+        <p className="text-slate-500 text-xs mt-2">Each order shows a QR like this with the exact order amount. Scan this test QR (₹1) with your phone to check that the name and account are right before going live.</p>
+      </div>
+    </div>
+  );
+}
 
 const TYPE_MAP = { text: 'text', textarea: 'textarea', image: 'image', color: 'color', boolean: 'bool' };
 
-export default function SiteSettingsPage() {
+export default function SiteSettingsPage({ only }) {
   const [rows, setRows] = useState(null);
   const [values, setValues] = useState({});
   const [initial, setInitial] = useState({});
-  const [group, setGroup] = useState('branding');
+  const [group, setGroup] = useState(only || 'branding');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -27,7 +54,7 @@ export default function SiteSettingsPage() {
     }).catch((e) => toast.error(errMsg(e)));
   }, []);
 
-  const groups = useMemo(() => [...new Set((rows || []).map((r) => r.group_name))], [rows]);
+  const groups = useMemo(() => [...new Set((rows || []).map((r) => r.group_name))].filter((g) => (only ? g === only : g !== 'shop')), [rows, only]);
   const dirty = Object.keys(values).filter((k) => values[k] !== initial[k]);
 
   const save = async () => {
@@ -44,12 +71,14 @@ export default function SiteSettingsPage() {
 
   return (
     <div className="max-w-3xl">
-      <PageTitle title="Site Settings" subtitle="Logo, contact details, footer, SEO, colours and other site-wide options.">
+      <PageTitle title={only === 'shop' ? 'Payment & Shop Settings' : 'Site Settings'}
+        subtitle={only === 'shop' ? 'Turn online ordering on or off, set your UPI ID for payments, minimum order and the messages customers see.' : 'Logo, contact details, footer, SEO, colours and other site-wide options.'}>
         <button className={btn.primary} onClick={save} disabled={saving || !dirty.length}>
           {saving ? 'Saving…' : dirty.length ? `Save ${dirty.length} change(s)` : 'Saved'}
         </button>
       </PageTitle>
-      <Tabs tabs={groups.map((g) => [g, GROUPS[g] || g])} value={group} onChange={setGroup} />
+      {!only && <Tabs tabs={groups.map((g) => [g, GROUPS[g] || g])} value={group} onChange={setGroup} />}
+      {group === 'shop' && <UpiPreview upiId={values.upi_id} payee={values.upi_payee_name} />}
       <div className={`${card} p-5 space-y-5`}>
         {rows.filter((r) => r.group_name === group).map((r) => {
           const type = TYPE_MAP[r.field_type] || 'text';
