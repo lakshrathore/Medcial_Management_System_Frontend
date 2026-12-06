@@ -19,12 +19,12 @@
 <div class="c">
   <div class="i">📶</div>
   <h1>No internet connection</h1>
-  <p>Brio Vet Pharma needs the internet to show products and your orders. Please check your mobile data or Wi‑Fi and try again.</p>
+  <p>Brio Vet Manager needs the internet to load orders, tasks and visits. Please check your mobile data or Wi‑Fi and try again.</p>
   <button onclick="retry()">Try again</button>
   <a href="tel:+919017395000">Call us: +91 90173 95000</a>
 </div>
 <script>
-  function retry(){ location.replace('https://www.briovetpharma.com/' + (location.hash ? '' : '')); }
+  function retry(){ location.replace('https://www.briovetpharma.com/login'); }
   window.addEventListener('online', retry);
 </script>
 </body>

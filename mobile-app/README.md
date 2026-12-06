@@ -1,20 +1,22 @@
-# Brio Vet Pharma – Android app
+# Brio Vet Manager – Android staff app
 
-A small Android app (Capacitor 7) that opens **https://www.briovetpharma.com**.
-It is installed from the website (`/download-app`), **not** from the Play Store.
+Android app (Capacitor 7) for the **staff software**: admin panel, production
+worker portal and field staff portal. It opens https://www.briovetpharma.com/login;
+the public customer website is never shown inside the app (App.jsx redirects it).
+Staff download it from **/download-app** (linked on the login page), **not** the Play Store.
 
-Because the app only shows the live website, every change made in the admin
-panel (products, prices, banners, shop) appears in the app immediately.
+The app loads the live software, so every web update appears in the app immediately.
 **You only need a new APK if you change the app itself** (name, icon, splash,
 offline page, or Capacitor version).
 
 ## What the app adds
-- Own icon and splash screen; opens straight to the website
+- Own icon (from logo.jpeg) and splash screen; opens the staff login
+- Location permission for field staff (check-in, visits, live tracking while the app is open)
 - Offline screen with "Try again" (`www/offline.html`)
 - Android back button goes back a page (`@capacitor/app`)
 - UPI (`upi://`), WhatsApp, phone and other outside links open the right app
-- User agent contains `BrioVetApp/1.0`, so the website hides its
-  "Download app" prompts inside the app
+- User agent contains `BrioVetApp/<version>`: the web app uses it to send
+  customer pages to the staff login and to hide the download link
 
 ## Build a new APK
 Needs JDK 21, the Android SDK (platform 35) and the signing key.
@@ -26,7 +28,7 @@ Needs JDK 21, the Android SDK (platform 35) and the signing key.
 3. Raise `versionCode` (and `versionName`) in `android/app/build.gradle`.
 4. `npm install` then `npm run build:apk`
 
-The signed APK is copied to `../public/downloads/brio-vet-pharma.apk`, which the
+The signed APK is copied to `../public/downloads/brio-vet-manager.apk`, which the
 website serves. Update "App version" / "Download size" in
 Admin → Site Settings → Mobile app, then commit and deploy the website.
 

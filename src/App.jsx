@@ -36,7 +36,7 @@ import LoginPage from './pages/LoginPage';
 import SiteLayout from './site/SiteLayout';
 import PageView, { ProductDetail } from './site/PageView';
 import { CartPage, CheckoutPage, OrderPage, TrackOrderPage } from './site/shop';
-import { DownloadAppPage } from './site/appDownload';
+import { DownloadAppPage, isInApp, APP_PAGE } from './site/appDownload';
 
 // Website CMS (admin)
 import WebsiteDashboard from './pages/admin/website/WebsiteDashboard';
@@ -123,15 +123,15 @@ function AppRoutes() {
         <Route path="visits" element={<FieldVisitsPage />} />
       </Route>
 
-      {/* PUBLIC WEBSITE (fully CMS driven) */}
-      <Route path="/" element={<SiteLayout />}>
+      {/* PUBLIC WEBSITE (fully CMS driven). The Android staff app never shows it: it opens the staff login. */}
+      <Route path="/" element={isInApp() ? <Navigate to="/login" replace /> : <SiteLayout />}>
         <Route index element={<PageView slug="home" />} />
         <Route path="products/:slug" element={<ProductDetail />} />
         <Route path="cart" element={<CartPage />} />
         <Route path="checkout" element={<CheckoutPage />} />
         <Route path="order/:orderNo" element={<OrderPage />} />
         <Route path="track-order" element={<TrackOrderPage />} />
-        <Route path="download-app" element={<DownloadAppPage />} />
+        <Route path={APP_PAGE.slice(1)} element={<DownloadAppPage />} />
         <Route path=":slug" element={<PageView />} />
         <Route path="*" element={<PageView slug="__not-found__" />} />
       </Route>

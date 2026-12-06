@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import toast from 'react-hot-toast';
+import { isInApp, APP_PAGE } from '../site/appDownload';
 
 export default function LoginPage() {
   const [form, setForm] = useState({ username: '', password: '' });
@@ -74,6 +75,11 @@ export default function LoginPage() {
             ) : 'Login'}
           </button>
         </form>
+        {!isInApp() && (
+          <a href={APP_PAGE} className="mt-5 flex items-center justify-center gap-2 text-sm text-slate-400 hover:text-white transition">
+            <span aria-hidden="true">📱</span> Download the Android app for staff
+          </a>
+        )}
       </div>
     </div>
   );

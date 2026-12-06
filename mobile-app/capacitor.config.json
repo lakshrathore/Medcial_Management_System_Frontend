@@ -1,6 +1,6 @@
 {
   "appId": "com.briovetpharma.app",
-  "appName": "Brio Vet Pharma",
+  "appName": "Brio Vet Manager",
   "webDir": "www",
   "server": {
     "url": "https://www.briovetpharma.com",
@@ -8,7 +8,7 @@
     "cleartext": false
   },
   "android": {
-    "appendUserAgent": "BrioVetApp/1.0",
+    "appendUserAgent": "BrioVetApp/1.1",
     "backgroundColor": "#052319",
     "allowMixedContent": false,
     "adjustMarginsForEdgeToEdge": "auto"
