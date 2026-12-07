@@ -34,29 +34,49 @@ export default function DoctorsPage() {
 
   const openEdit = (doc) => {
     setEditing(doc);
-    setForm({ name: doc.name, specialization: doc.specialization || '', clinic_name: doc.clinic_name || '', phone: doc.phone || '', email: doc.email || '', address: doc.address || '', area_id: doc.area_id || '', latitude: doc.latitude || '', longitude: doc.longitude || '' });
+    setForm({ name: doc.name, specialization: doc.specialization || '', clinic_name: doc.clinic_name || '', phone: doc.phone || '', email: doc.email || '', address: doc.address || '', area_id: doc.area_id || '', latitude: doc.latitude ?? '', longitude: doc.longitude ?? '' });
     setShowModal(true);
+  };
+
+  // Empty GPS fields are sent as null (MySQL rejects '' for DECIMAL columns); text is caught here first.
+  const coord = (v, label, limit) => {
+    const s = String(v ?? '').trim();
+    if (!s) return { value: null };
+    const n = Number(s);
+    if (!Number.isFinite(n)) return { error: `${label} must be a number` };
+    if (Math.abs(n) > limit) return { error: `${label} must be between -${limit} and ${limit}` };
+    return { value: n };
   };
 
   const handleSubmit = async () => {
     if (!form.name.trim()) return toast.error('Doctor name required');
+    const lat = coord(form.latitude, 'Latitude', 90);
+    const lng = coord(form.longitude, 'Longitude', 180);
+    if (lat.error || lng.error) return toast.error(lat.error || lng.error);
+    const payload = { ...form, area_id: form.area_id || null, latitude: lat.value, longitude: lng.value };
     try {
       if (editing) {
-        await api.put(`/doctors/${editing.id}`, { ...form, is_active: 1 });
+        await api.put(`/doctors/${editing.id}`, { ...payload, is_active: 1 });
         toast.success('Doctor updated!');
       } else {
-        await api.post('/doctors', form);
+        await api.post('/doctors', payload);
         toast.success('Doctor added!');
       }
       setShowModal(false); load();
-    } catch (err) { toast.error(err.response?.data?.message || 'Error'); }
+    } catch (err) {
+      const msg = err.response?.data?.message
+        || (err.response ? `Could not save doctor (error ${err.response.status})` : 'Could not reach the server. Check your internet and try again.');
+      toast.error(msg);
+    }
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm('Is doctor ko deactivate karna hai?')) return;
-    await api.delete(`/doctors/${id}`);
-    toast.success('Deactivated');
-    load();
+    try {
+      await api.delete(`/doctors/${id}`);
+      toast.success('Deactivated');
+      load();
+    } catch (err) { toast.error(err.response?.data?.message || 'Could not deactivate doctor'); }
   };
 
   const filtered = doctors.filter(d => !search || d.name.toLowerCase().includes(search.toLowerCase()) || d.clinic_name?.toLowerCase().includes(search.toLowerCase()) || d.specialization?.toLowerCase().includes(search.toLowerCase()));
