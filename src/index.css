@@ -4,3 +4,11 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+/* Leaflet maps use z-index 400–1000 inside; keep them in their own layer so the
+   mobile menu, modals and toasts always stay on top of a map. */
+.leaflet-container {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+}
