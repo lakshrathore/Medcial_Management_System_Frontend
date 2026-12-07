@@ -3,6 +3,7 @@ import api from '../../../utils/api';
 import {
   btn, cms, CrudManager, inputCls, PageTitle, Tabs,
 } from './ui';
+import { ProductImportButtons } from './ProductImport';
 
 const blockFields = [
   { name: 'title', label: 'Card title', required: true, placeholder: 'Indications' },
@@ -26,7 +27,7 @@ const categoryFields = [
   { name: 'tile_subtitle', label: 'Home tile subtitle', half: true, help: 'Empty = “N products →”' },
 ];
 
-function ProductList({ categories }) {
+function ProductList({ categories, reloadKey }) {
   const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
@@ -66,6 +67,7 @@ function ProductList({ categories }) {
       </p>
       <CrudManager
         entity="products"
+        reloadKey={reloadKey}
         query={{ category_id: cat, q: search }}
         fields={fields}
         title="Products"
@@ -100,16 +102,19 @@ function ProductList({ categories }) {
 export default function WebProductsPage() {
   const [tab, setTab] = useState('products');
   const [categories, setCategories] = useState([]);
+  const [reloadKey, setReloadKey] = useState(0);
   const loadCats = useCallback(() => api.get(cms('/categories')).then((r) => setCategories(r.data)), []);
   useEffect(() => { loadCats(); }, [loadCats]);
 
   return (
     <div className="max-w-5xl">
-      <PageTitle title="Website Products" subtitle="Products and categories shown on the public website (separate from production orders)." />
+      <PageTitle title="Website Products" subtitle="Products and categories shown on the public website (separate from production orders).">
+        <ProductImportButtons onImported={() => { loadCats(); setReloadKey((k) => k + 1); }} />
+      </PageTitle>
       <Tabs tabs={[['products', 'Products'], ['categories', 'Categories']]} value={tab} onChange={setTab} />
-      {tab === 'products' ? <ProductList categories={categories} /> : (
+      {tab === 'products' ? <ProductList categories={categories} reloadKey={reloadKey} /> : (
         <CrudManager entity="categories" fields={categoryFields} title="Categories" addLabel="+ Add category" modalSize="md"
-          onChange={loadCats}
+          onChange={loadCats} reloadKey={reloadKey}
           itemTitle={(c) => c.name} itemSubtitle={(c) => `${c.product_count} product(s) · tile: ${c.tile_title || c.name}`} />
       )}
     </div>
