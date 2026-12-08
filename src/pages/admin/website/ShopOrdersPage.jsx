@@ -30,24 +30,31 @@ const STATUS_TEXT = {
 
 function Badge({ cls, children }) { return <span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${cls}`}>{children}</span>; }
 
+// The screenshot is a private ImageKit file: the server returns links that work for 5 minutes only.
 function Screenshot({ order }) {
-  const [src, setSrc] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const [links, setLinks] = useState(null);
+  const [failed, setFailed] = useState('');
+  const [step, setStep] = useState(0); // 0 = JPG preview, 1 = original file, 2 = neither displays
   useEffect(() => {
-    if (!order.has_screenshot) return undefined;
-    let url;
-    api.get(cms(`/orders/${order.id}/screenshot`), { responseType: 'blob' })
-      .then((r) => { url = URL.createObjectURL(r.data); setSrc(url); })
-      .catch(() => setFailed(true));
-    return () => { if (url) URL.revokeObjectURL(url); };
+    if (!order.has_screenshot) return;
+    setLinks(null); setFailed(''); setStep(0);
+    api.get(cms(`/orders/${order.id}/screenshot`))
+      .then((r) => setLinks(r.data))
+      .catch((e) => setFailed(errMsg(e, 'Screenshot file not found')));
   }, [order.id, order.has_screenshot, order.payment_screenshot]);
   if (!order.has_screenshot) return <p className="text-slate-500 text-sm">No screenshot uploaded yet.</p>;
-  if (failed) return <p className="text-red-300 text-sm">⚠️ Screenshot file not found on the server (it may have been lost in a redeploy).</p>;
-  if (!src) return <Spinner />;
+  if (failed) return <p className="text-red-300 text-sm">⚠️ {failed}</p>;
+  if (!links) return <Spinner />;
+  const open = <a href={links.url} target="_blank" rel="noreferrer" className="text-blue-300 underline text-xs">Open / download original (link valid 5 minutes)</a>;
+  if (step === 2) return <div className="space-y-1"><p className="text-amber-300 text-sm">This image cannot be previewed here.</p>{open}</div>;
   return (
-    <a href={src} target="_blank" rel="noreferrer" title="Open full size">
-      <img src={src} alt="Payment screenshot" className="max-h-96 rounded-xl border border-slate-600 bg-slate-900" />
-    </a>
+    <div className="space-y-1">
+      <a href={links.url} target="_blank" rel="noreferrer" title="Open full size">
+        <img src={step === 0 ? links.preview_url : links.url} alt="Payment screenshot" onError={() => setStep((s) => s + 1)}
+          className="max-h-96 rounded-xl border border-slate-600 bg-slate-900" />
+      </a>
+      {open}
+    </div>
   );
 }
 
