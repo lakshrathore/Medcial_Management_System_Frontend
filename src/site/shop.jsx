@@ -45,7 +45,7 @@ export function BuyBox({ product, onPackChange }) {
   const pack = packs.find((k) => k.id === packId) || first;
   const enabled = !!cart?.enabled && !!packs.length;
   // tell the product page which pack is chosen, so it can show that pack's image
-  useEffect(() => { onPackChange?.(enabled ? pack : null); }, [enabled, pack?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onPackChange?.(enabled ? pack : null); }, [enabled, pack, onPackChange]);
   if (!enabled) return null;
 
   const add = (go) => {
