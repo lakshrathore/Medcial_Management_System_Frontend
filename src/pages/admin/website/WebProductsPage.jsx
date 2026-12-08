@@ -17,6 +17,8 @@ const packFields = [
   { name: 'price', label: 'Selling price', type: 'money', required: true, half: true },
   { name: 'mrp', label: 'MRP (optional)', type: 'money', half: true, help: 'If higher than the price, shown struck out with % off' },
   { name: 'in_stock', label: 'In stock', type: 'bool', toggleLabel: 'Customers can order this pack' },
+  { name: 'image', label: 'Pack image (optional)', type: 'image', aspect: 'aspect-square',
+    help: 'Photo of this pack size (e.g. the 30 ml bottle). Empty = the product image is shown.' },
 ];
 const money = (v) => `₹${Number(v).toLocaleString('en-IN')}`;
 
@@ -87,7 +89,7 @@ function ProductList({ categories, reloadKey }) {
             <div className="mb-6 p-4 rounded-2xl border border-emerald-700/50 bg-emerald-900/10">
               <CrudManager entity="product-packs" query={{ product_id: p.id }} fields={packFields} title="🛒 Pack sizes & prices (online shop)" addLabel="+ Add pack"
                 modalSize="md" defaults={{ in_stock: 1 }} emptyText="No packs yet: this product cannot be ordered online. Add a pack size with its price to sell it."
-                itemTitle={(k) => k.label}
+                itemTitle={(k) => k.label} thumb={(k) => k.image || p.image}
                 itemSubtitle={(k) => [money(k.price), k.mrp && Number(k.mrp) > Number(k.price) ? `MRP ${money(k.mrp)}` : '', k.in_stock ? 'In stock' : '⛔ Out of stock', k.sku].filter(Boolean).join(' · ')} />
             </div>
             <CrudManager entity="product-blocks" query={{ product_id: p.id }} fields={blockFields} title="Detail cards" addLabel="+ Add card"

@@ -33,7 +33,7 @@ export function Price({ price, mrp, from }) {
 }
 
 // ─── Product page: pack picker + add to cart ────────────────────────────────
-export function BuyBox({ product }) {
+export function BuyBox({ product, onPackChange }) {
   const cart = useCart();
   const { settings } = useSite();
   const navigate = useNavigate();
@@ -42,12 +42,15 @@ export function BuyBox({ product }) {
   const [packId, setPackId] = useState(first?.id);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
-  if (!cart?.enabled || !packs.length) return null;
   const pack = packs.find((k) => k.id === packId) || first;
+  const enabled = !!cart?.enabled && !!packs.length;
+  // tell the product page which pack is chosen, so it can show that pack's image
+  useEffect(() => { onPackChange?.(enabled ? pack : null); }, [enabled, pack?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!enabled) return null;
 
   const add = (go) => {
     cart.add({
-      pack_id: pack.id, product_name: product.name, pack_label: pack.label, image: product.image, slug: product.slug, price: pack.price,
+      pack_id: pack.id, product_name: product.name, pack_label: pack.label, image: pack.image || product.image, slug: product.slug, price: pack.price,
     }, qty);
     if (go) navigate('/cart');
     else { setAdded(true); setTimeout(() => setAdded(false), 2500); }

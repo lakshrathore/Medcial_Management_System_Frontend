@@ -101,6 +101,7 @@ export function ProductDetail() {
   const { slug } = useParams();
   const { settings } = useSite();
   const [state, setState] = useState({ loading: true, p: null });
+  const [pack, setPack] = useState(null); // the pack chosen in the buy box
   const ref = useRef(null);
 
   useEffect(() => {
@@ -130,13 +131,15 @@ export function ProductDetail() {
               {p.composition_eyebrow && <span className="eye">{p.composition_eyebrow}</span>}
               {p.composition_heading && <h2>{p.composition_heading}</h2>}
               {p.composition && <RichText text={`<b>${p.composition}</b>`} />}
-              <BuyBox product={p} />
+              <BuyBox product={p} onPackChange={setPack} />
               <TickText text={p.specs} />
               {enquire && settings.product_enquire_button && (
                 <p style={{ marginTop: 22 }}><SmartLink className={`btn ${p.packs?.length && settings.shop_enabled === '1' ? 'line' : 'dark'}`} to={enquire}>{settings.product_enquire_button}</SmartLink></p>
               )}
             </div>
-            <Img src={p.image} alt={p.detail_title || p.name} />
+            {/* the chosen pack's own image, else the product image (key: a new image gets a fresh error state) */}
+            <Img key={pack?.image || p.image} src={pack?.image || p.image}
+              alt={[p.detail_title || p.name, pack?.image ? pack.label : ''].filter(Boolean).join(' – ')} />
           </div>
         </div>
       </section>
