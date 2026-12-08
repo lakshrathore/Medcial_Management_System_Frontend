@@ -10,6 +10,9 @@ export default function WorkersPage() {
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [roleFilter, setRoleFilter] = useState('all');
+  const [deleting, setDeleting] = useState(null); // { worker, history } from /delete-check
+  const [confirmText, setConfirmText] = useState('');
+  const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ name: '', username: '', password: '', phone: '', role: 'worker', hourly_rate: '', department_ids: [], area_ids: [] });
 
   const load = async () => {
@@ -58,8 +61,32 @@ export default function WorkersPage() {
   };
 
   const handleToggleActive = async (w) => {
-    await api.put(`/workers/${w.id}`, { ...w, is_active: w.is_active ? 0 : 1 });
-    load();
+    try {
+      await api.put(`/workers/${w.id}`, { ...w, is_active: w.is_active ? 0 : 1 });
+      load();
+    } catch (err) { toast.error(err.response?.data?.message || 'Could not update worker'); }
+  };
+
+  const openDelete = async (w) => {
+    try {
+      const r = await api.get(`/workers/${w.id}/delete-check`);
+      setConfirmText(''); setDeleting(r.data);
+    } catch (err) { toast.error(err.response?.data?.message || 'Could not check this worker'); }
+  };
+
+  const handleDelete = async () => {
+    setBusy(true);
+    try {
+      const r = await api.delete(`/workers/${deleting.worker.id}/permanent`, { data: { confirm_username: confirmText } });
+      toast.success(r.data.message || 'Deleted');
+      setDeleting(null); load();
+    } catch (err) { toast.error(err.response?.data?.message || 'Delete failed'); }
+    setBusy(false);
+  };
+
+  const HISTORY_LABEL = {
+    field_sessions: 'field duty sessions', location_points: 'GPS location points', doctor_visits: 'doctor visits',
+    visit_plans: 'visit plans', time_logs: 'work time logs',
   };
 
   const ROLE_LABEL = { worker: '🏭 Production', field_worker: '🏃 Field', admin: '⚙️ Admin' };
@@ -98,6 +125,10 @@ export default function WorkersPage() {
                   <button onClick={() => handleToggleActive(w)} className={`p-1.5 hover:bg-slate-700 rounded-lg text-sm transition ${w.is_active ? 'text-slate-400 hover:text-red-400' : 'text-green-400'}`}>
                     {w.is_active ? '🚫' : '✅'}
                   </button>
+                  {!w.is_active && (
+                    <button onClick={() => openDelete(w)} title="Delete permanently" aria-label="Delete permanently"
+                      className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-700 rounded-lg text-sm transition">🗑️</button>
+                  )}
                 </div>
               </div>
               <h3 className="text-white font-semibold">{w.name}</h3>
@@ -121,6 +152,42 @@ export default function WorkersPage() {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {deleting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="bg-slate-800 border border-red-700/60 rounded-2xl w-full max-w-md">
+            <div className="p-5 border-b border-slate-700 flex items-center justify-between">
+              <h2 className="text-white font-semibold text-lg">Delete worker permanently?</h2>
+              <button onClick={() => setDeleting(null)} className="text-slate-400 hover:text-white">✕</button>
+            </div>
+            <div className="p-5 space-y-3 text-sm">
+              <p className="text-slate-300"><b className="text-white">{deleting.worker.name}</b> (@{deleting.worker.username}) will be removed and cannot log in again. <b className="text-red-300">This cannot be undone.</b></p>
+              {Object.entries(HISTORY_LABEL).some(([k]) => deleting.history[k] > 0) ? (
+                <div className="bg-red-900/20 border border-red-800/50 rounded-xl p-3">
+                  <p className="text-red-200 font-medium mb-1">This worker's records will also be deleted:</p>
+                  <ul className="text-slate-300 list-disc pl-5">
+                    {Object.entries(HISTORY_LABEL).filter(([k]) => deleting.history[k] > 0).map(([k, l]) => <li key={k}>{deleting.history[k]} {l}</li>)}
+                  </ul>
+                </div>
+              ) : <p className="text-slate-400">This worker has no visits, GPS points or time logs.</p>}
+              {deleting.history.tasks_to_unassign > 0 && (
+                <p className="text-slate-400">{deleting.history.tasks_to_unassign} production task(s) stay, but become unassigned.</p>
+              )}
+              <p className="text-slate-400 text-xs">Tip: to keep the history, leave the worker deactivated instead.</p>
+              <div>
+                <label className="text-slate-300 text-sm font-medium block mb-1.5">Type <b className="text-white font-mono">{deleting.worker.username}</b> to confirm</label>
+                <input value={confirmText} onChange={e => setConfirmText(e.target.value)} autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                  className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-red-500" />
+              </div>
+            </div>
+            <div className="p-5 border-t border-slate-700 flex gap-3">
+              <button onClick={() => setDeleting(null)} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl text-sm transition">Cancel</button>
+              <button onClick={handleDelete} disabled={busy || confirmText.trim().toLowerCase() !== String(deleting.worker.username).toLowerCase()}
+                className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white py-2.5 rounded-xl text-sm font-medium transition">{busy ? 'Deleting…' : 'Delete permanently'}</button>
+            </div>
+          </div>
         </div>
       )}
 
