@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SmartLink } from './components';
+import HeroShowcase from './HeroShowcase';
 import { img } from './lib';
+import { useSite } from './SiteContext';
 
 const FALLBACK = `${process.env.PUBLIC_URL || ''}/site/landscape.svg`;
 
@@ -18,12 +20,18 @@ function HeroVideo({ src, poster, active }) {
   );
 }
 
+/** A video banner shown as a still (showcase on) with no cover image keeps its plain dark background. */
+const bgLayers = (src, isVideo) => [src && `url("${src}")`, !isVideo && `url("${FALLBACK}")`].filter(Boolean).join(', ') || 'none';
+
 export default function HeroSlider({ banners, interval = 6500 }) {
   const [idx, setIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 820px)').matches);
   const touch = useRef(null);
   const count = banners.length;
+  const { settings = {} } = useSite() || {};
+  // Animated panel beside the text. While it is on, videos are not played behind the text.
+  const showcase = settings.hero_showcase === '1';
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 820px)');
@@ -42,10 +50,10 @@ export default function HeroSlider({ banners, interval = 6500 }) {
 
   if (!count) return null;
   const cur = banners[idx] || banners[0];
-  const natural = !!cur?.video && cur.video_fit === 'full';
+  const natural = !showcase && !!cur?.video && cur.video_fit === 'full';
 
   return (
-    <div className={`h2x ${natural ? 'natural' : ''}`} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+    <div className={['h2x', natural && 'natural', showcase && 'has-hs'].filter(Boolean).join(' ')} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
       onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
       onTouchEnd={(e) => {
         if (touch.current === null) return;
@@ -54,15 +62,16 @@ export default function HeroSlider({ banners, interval = 6500 }) {
         touch.current = null;
       }}>
       {banners.map((b, i) => {
-        const src = img(mobile && b.mobile_image ? b.mobile_image : b.image);
+        const src = mobile && b.mobile_image ? img(b.mobile_image, 1080) : img(b.image, 1920);
         const Title = i === 0 ? 'h1' : 'h2';
-        const cls = ['slide', i === idx && 'act', b.video && b.video_fit === 'full' && 'natural', b.video && !Number(b.show_overlay) && 'no-ov']
+        const video = !!b.video && !showcase;
+        const cls = ['slide', i === idx && 'act', video && b.video_fit === 'full' && 'natural', video && !Number(b.show_overlay) && 'no-ov']
           .filter(Boolean).join(' ');
         return (
           <div key={b.id} className={cls} aria-hidden={i !== idx}>
-            {b.video
+            {video
               ? <HeroVideo src={img(b.video)} poster={b.image ? src : ''} active={i === idx} />
-              : <div className="bg" style={{ backgroundImage: `url("${src}"), url("${FALLBACK}")` }} />}
+              : <div className="bg" style={{ backgroundImage: bgLayers(src, b.video) }} />}
             <div className="ov" />
             <div className="w">
               {b.pill_text && <span className="pill"><i />{b.pill_text}</span>}
@@ -82,6 +91,7 @@ export default function HeroSlider({ banners, interval = 6500 }) {
           </div>
         );
       })}
+      {showcase && <div className="hs-layer"><div className="w"><HeroShowcase settings={settings} /></div></div>}
       {count > 1 && (
         <>
           <button className="arr l" aria-label="Previous slide" onClick={() => go(-1)}>‹</button>

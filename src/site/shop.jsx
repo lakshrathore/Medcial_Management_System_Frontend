@@ -175,7 +175,7 @@ export function CartPage() {
                 const err = errFor(it.pack_id);
                 return (
                   <div key={it.pack_id} className={`card cline ${err ? 'bad' : ''}`}>
-                    <Link to={`/products/${it.slug}`} className="th"><Img src={it.image} alt={it.product_name} /></Link>
+                    <Link to={`/products/${it.slug}`} className="th"><Img src={it.image} alt={it.product_name} w={200} /></Link>
                     <div className="info">
                       <Link to={`/products/${it.slug}`}><h3>{l?.product_name || it.product_name}</h3></Link>
                       <div className="mut">{l?.pack_label || it.pack_label} · {rupees(l?.unit_price ?? it.price)} each</div>

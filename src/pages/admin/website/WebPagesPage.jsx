@@ -7,7 +7,7 @@ export const pageFields = [
   { name: 'slug', label: 'Address (URL)', half: true, hidden: (v) => !!v.is_system, help: 'Becomes yoursite.com/address. Leave empty to generate from the title.', placeholder: 'about-us' },
   { name: 'header_eyebrow', label: 'Small label above title', half: true },
   { name: 'header_subtitle', label: 'Subtitle under title', half: true },
-  { name: 'header_image', label: 'Header background image (optional)', type: 'image', help: 'Empty = default from Site Settings.' },
+  { name: 'header_image', label: 'Header background image (optional)', type: 'image', size: 'pageHeader', help: 'Empty = default from Site Settings.' },
   { name: 'show_header', label: 'Show title header', type: 'bool', half: true },
   { name: 'show_cta', label: 'Show “Talk to us” box at bottom', type: 'bool', half: true },
   { name: 'meta_title', label: 'SEO title (browser tab)', half: true },

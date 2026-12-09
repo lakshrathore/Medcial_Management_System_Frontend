@@ -187,7 +187,7 @@ function Lightbox() {
   const many = lightbox.images.length > 1;
   return (
     <div className="lb" onClick={close} role="dialog" aria-modal="true">
-      <img src={img(cur.src)} alt={cur.caption || ''} onClick={(e) => { if (many) { e.stopPropagation(); step(1); } }} />
+      <img src={img(cur.src, 2000)} alt={cur.caption || ''} onClick={(e) => { if (many) { e.stopPropagation(); step(1); } }} />
       {many && <button className="l" aria-label="Previous" onClick={(e) => { e.stopPropagation(); step(-1); }}>‹</button>}
       {many && <button className="r" aria-label="Next" onClick={(e) => { e.stopPropagation(); step(1); }}>›</button>}
       {cur.caption && <div className="cap">{cur.caption}{many ? ` · ${lightbox.index + 1}/${lightbox.images.length}` : ''}</div>}

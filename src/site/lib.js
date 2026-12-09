@@ -5,7 +5,8 @@ const API_ROOT = (process.env.REACT_APP_API_URL || '').replace(/\/+$/, '');
 
 export const publicApi = axios.create({ baseURL: `${API_ROOT}/api/public` });
 
-export const img = (v) => (v ? getFileUrl(v) : '');
+/** Public URL of an uploaded file. `width` (px) asks ImageKit for a lighter, resized copy. */
+export const img = (v, width) => (v ? getFileUrl(v, width) : '');
 
 export const telHref = (phone) => `tel:${String(phone || '').replace(/[^\d+]/g, '')}`;
 

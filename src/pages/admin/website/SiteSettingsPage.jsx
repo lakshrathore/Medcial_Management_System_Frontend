@@ -5,10 +5,12 @@ import api from '../../../utils/api';
 import {
   btn, card, cms, errMsg, Field, PageTitle, Spinner, Tabs,
 } from './ui';
+import { SETTING_IMAGE_SIZES } from '../../../utils/imageSizes';
 
 const GROUPS = {
   branding: 'Branding', contact: 'Contact', cta: 'Call to action', footer: 'Footer',
   social: 'Social links', seo: 'SEO', theme: 'Colours', features: 'Features', shop: 'Online shop', app: 'Mobile app',
+  homepage: 'Homepage showcase',
 };
 
 const UPI_RE = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/;
@@ -86,7 +88,7 @@ export default function SiteSettingsPage({ only }) {
             <div key={r.setting_key}>
               <label className="text-slate-300 text-sm font-medium block mb-1.5">{r.label || r.setting_key}</label>
               <Field
-                f={{ type, rows: 3 }}
+                f={{ type, rows: 3, size: SETTING_IMAGE_SIZES[r.setting_key] }}
                 value={type === 'bool' ? values[r.setting_key] === '1' : values[r.setting_key]}
                 onChange={(v) => setValues((s) => ({ ...s, [r.setting_key]: type === 'bool' ? (v ? '1' : '0') : String(v ?? '') }))}
               />

@@ -5,16 +5,16 @@ const hasVideo = (v) => !!v.video;
 
 const fields = (v) => [
   {
-    name: 'video', label: '3D / video banner (optional)', type: 'video',
-    help: 'MP4 or WEBM, up to 50 MB. Plays automatically, muted and looping, like a 3D animated banner. Keep it short (5–20 s) and compressed so it loads fast.',
+    name: 'video', label: '3D / video banner (optional)', type: 'video', size: 'bannerVideo',
+    help: 'MP4 or WEBM, up to 10 MB. Plays automatically, muted and looping, behind the heading. Keep it short (5–20 s) and compressed so it loads fast.',
   },
   {
     name: 'image', label: hasVideo(v) ? 'Cover image (shown while the video loads)' : 'Banner image (desktop)', type: 'image', required: !hasVideo(v),
-    help: hasVideo(v) ? 'Optional. Use a frame of the video.' : 'Wide landscape photo, ideally 1920×1080 or larger, under 5 MB.',
+    size: 'bannerDesktop', help: hasVideo(v) ? 'Optional. Use a frame of the video.' : 'Also used on phones when no mobile image is set.',
   },
   {
-    name: 'mobile_image', label: 'Mobile image (optional)', type: 'image', aspect: 'aspect-[3/4]',
-    help: 'Portrait version for phones. If empty, the desktop image is used.', hidden: hasVideo,
+    name: 'mobile_image', label: 'Mobile image (optional)', type: 'image', size: 'bannerMobile',
+    help: 'Portrait version for phones and small tablets (screens up to 820 px wide). If empty, the desktop image is cropped to fit.', hidden: hasVideo,
   },
   {
     name: 'video_fit', label: 'Video size', type: 'select', allowEmpty: false, half: true, hidden: (x) => !hasVideo(x),
@@ -41,7 +41,7 @@ export default function BannersPage() {
   return (
     <div>
       <PageTitle title="Banners / Hero Slider"
-        subtitle="Slides shown at the top of the home page: a photo, or a 3D / animated video. Drag to change order, switch off to hide, or click a slide to replace its image, video and text. With more than one active slide the banner slides automatically." />
+        subtitle="Slides shown at the top of the home page: a photo, or a 3D / animated video. Drag to change order, switch off to hide, or click a slide to replace its image, video and text. With more than one active slide the banner slides automatically. The animated photo panel beside the text is set in Site Settings → Homepage showcase; while it is on, videos are not played behind the text (the banner image is shown instead)." />
       <CrudManager
         entity="banners"
         fields={fields}

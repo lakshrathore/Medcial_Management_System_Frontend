@@ -43,7 +43,7 @@ export function PageHeader({ eyebrow, title, subtitle, image }) {
   const { settings } = useSite();
   const bg = image || settings.page_header_image;
   return (
-    <div className="ph" style={{ backgroundImage: `url("${bg ? img(bg) : FALLBACK_HEADER}")` }}>
+    <div className="ph" style={{ backgroundImage: `url("${bg ? img(bg, 1920) : FALLBACK_HEADER}")` }}>
       <div className="w">
         {eyebrow && <span className="eye">{eyebrow}</span>}
         <h1>{title}</h1>
@@ -138,7 +138,7 @@ export function ProductDetail() {
               )}
             </div>
             {/* the chosen pack's own image, else the product image (key: a new image gets a fresh error state) */}
-            <Img key={pack?.image || p.image} src={pack?.image || p.image}
+            <Img key={pack?.image || p.image} src={pack?.image || p.image} w={1000}
               alt={[p.detail_title || p.name, pack?.image ? pack.label : ''].filter(Boolean).join(' – ')} />
           </div>
         </div>

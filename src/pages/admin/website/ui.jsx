@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../../../utils/api';
 import { getFileUrl } from '../../../utils/fileUrl';
+import { sizeOf, sizeLabel, cssRatio } from '../../../utils/imageSizes';
 
 // ─── Styles shared with the existing admin pages ─────────────────────────────
 export const inputCls = 'w-full bg-slate-700 border border-slate-600 rounded-xl px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500 placeholder-slate-500';
@@ -113,9 +114,54 @@ const ACCEPT = {
   video: 'video/mp4,video/webm',
 };
 
+/** Recommended size for an upload field + a check of the image actually uploaded. */
+function SizeHint({ value, size, kind }) {
+  const [dim, setDim] = useState(null);
+  useEffect(() => {
+    setDim(null);
+    if (!value || !size) return undefined;
+    let alive = true;
+    const url = imgUrl(value);
+    if (kind === 'video') {
+      const v = document.createElement('video');
+      v.preload = 'metadata';
+      v.onloadedmetadata = () => alive && setDim({ w: v.videoWidth, h: v.videoHeight });
+      v.src = url;
+    } else {
+      const im = new Image();
+      im.onload = () => alive && setDim({ w: im.naturalWidth, h: im.naturalHeight });
+      im.src = url;
+    }
+    return () => { alive = false; };
+  }, [value, size, kind]);
+  if (!size) return null;
+
+  let check = null;
+  if (dim && dim.w && dim.h) {
+    const [rw, rh] = /^\d+:\d+$/.test(size.ratio) ? size.ratio.split(':').map(Number) : [size.w, size.h];
+    const off = Math.abs(dim.w / dim.h - rw / rh) / (rw / rh);
+    const small = dim.w < size.w * 0.6 && dim.h < size.h * 0.6;
+    const problems = [];
+    if (small) problems.push('smaller than recommended, it may look blurry');
+    if (size.fit === 'cover' && off > 0.15) problems.push(`a different shape, so part of it will be cropped to ${size.ratio}`);
+    check = problems.length
+      ? <span className="text-amber-300">⚠️ This {kind === 'video' ? 'video' : 'image'} is {dim.w} × {dim.h} px: {problems.join('; ')}.</span>
+      : <span className="text-emerald-400">✓ This {kind === 'video' ? 'video' : 'image'} is {dim.w} × {dim.h} px: good size.</span>;
+  }
+  return (
+    <div className="text-xs leading-relaxed rounded-lg bg-slate-900/60 border border-slate-700 px-2.5 py-2 space-y-0.5">
+      <div className="text-slate-200">📐 Recommended: <b className="text-white">{sizeLabel(size)}</b> · {size.format}{kind === 'video' ? '' : ' · max 5 MB'}</div>
+      <div className="text-slate-400">Shown: {size.shown}. {size.tip}</div>
+      {check && <div>{check}</div>}
+    </div>
+  );
+}
+
 export function ImageField({
-  value, onChange, aspect = 'aspect-video', compact, kind = 'image',
+  value, onChange, aspect = 'aspect-video', compact, kind = 'image', size: sizeKey,
 }) {
+  const size = sizeOf(sizeKey);
+  const ratio = cssRatio(size);
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const [showUrl, setShowUrl] = useState(false);
@@ -134,6 +180,7 @@ export function ImageField({
   return (
     <div className="flex gap-3 items-start flex-wrap">
       <div
+        style={ratio ? { aspectRatio: ratio } : undefined}
         className={`${compact ? 'w-28' : 'w-44'} ${aspect} rounded-xl border-2 border-dashed border-slate-600 bg-slate-900 overflow-hidden flex items-center justify-center cursor-pointer hover:border-blue-500 transition shrink-0`}
         onClick={() => input.current?.click()}
         onDragOver={(e) => e.preventDefault()}
@@ -155,6 +202,7 @@ export function ImageField({
         </div>
         {showUrl && <input className={inputCls} value={value || ''} placeholder="https://…" onChange={(e) => onChange(e.target.value)} />}
         {value && !showUrl && <span className="text-slate-500 text-xs truncate">{String(value).split('/').pop()}</span>}
+        <SizeHint value={value} size={size} kind={kind} />
       </div>
       <input ref={input} type="file" accept={ACCEPT[kind] || ACCEPT.image} hidden
         onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
@@ -178,8 +226,8 @@ export function Field({ f, value, onChange }) {
   switch (f.type) {
     case 'textarea': case 'richtext': case 'list':
       return <textarea {...common} rows={f.rows || (f.type === 'list' ? 5 : 4)} />;
-    case 'image': return <ImageField value={value} onChange={onChange} aspect={f.aspect} />;
-    case 'video': return <ImageField value={value} onChange={onChange} aspect={f.aspect} kind="video" />;
+    case 'image': return <ImageField value={value} onChange={onChange} aspect={f.aspect} size={f.size} />;
+    case 'video': return <ImageField value={value} onChange={onChange} aspect={f.aspect} size={f.size} kind="video" />;
     case 'bool': return <Toggle checked={!!Number(value) || value === true} onChange={(v) => onChange(v ? 1 : 0)} label={f.toggleLabel} />;
     case 'number': return <input {...common} type="number" step="any" min={f.min} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />;
     case 'money':

@@ -7,7 +7,7 @@ const fields = [
   { name: 'title', label: 'Title', required: true, half: true },
   { name: 'date_label', label: 'Date', half: true, placeholder: '14 October 2023' },
   { name: 'summary', label: 'Summary / text', type: 'textarea', rows: 4 },
-  { name: 'image', label: 'Image (optional)', type: 'image' },
+  { name: 'image', label: 'Image (optional)', type: 'image', size: 'post' },
   { name: 'link_label', label: 'Link text', half: true, placeholder: 'View photos →' },
   { name: 'link', label: 'Link', half: true, placeholder: '/gallery or https://…' },
 ];

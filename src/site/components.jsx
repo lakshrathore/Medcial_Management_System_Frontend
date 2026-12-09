@@ -16,14 +16,14 @@ export function SmartLink({ to, newTab, className, children, onClick, ...rest })
 }
 
 /** Image that falls back to a labelled placeholder (like the reference site) if it fails to load. */
-export function Img({ src, alt, className, lazy = true, fallback, onClick }) {
+export function Img({ src, alt, className, lazy = true, fallback, onClick, w }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
     if (fallback !== undefined) return fallback;
     return <span className="noimg">{alt || 'Photo'}</span>;
   }
   return (
-    <img src={img(src)} alt={alt || ''} className={className} loading={lazy ? 'lazy' : 'eager'}
+    <img src={img(src, w)} alt={alt || ''} className={className} loading={lazy ? 'lazy' : 'eager'}
       onError={() => setFailed(true)} onClick={onClick} />
   );
 }

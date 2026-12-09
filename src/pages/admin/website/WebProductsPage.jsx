@@ -17,7 +17,7 @@ const packFields = [
   { name: 'price', label: 'Selling price', type: 'money', required: true, half: true },
   { name: 'mrp', label: 'MRP (optional)', type: 'money', half: true, help: 'If higher than the price, shown struck out with % off' },
   { name: 'in_stock', label: 'In stock', type: 'bool', toggleLabel: 'Customers can order this pack' },
-  { name: 'image', label: 'Pack image (optional)', type: 'image', aspect: 'aspect-square',
+  { name: 'image', label: 'Pack image (optional)', type: 'image', aspect: 'aspect-square', size: 'pack',
     help: 'Photo of this pack size (e.g. the 30 ml bottle). Empty = the product image is shown.' },
 ];
 const money = (v) => `₹${Number(v).toLocaleString('en-IN')}`;
@@ -41,7 +41,7 @@ function ProductList({ categories, reloadKey }) {
       name: 'category_id', label: 'Category', type: 'select', half: true,
       options: categories.map((c) => ({ value: c.id, label: c.name })),
     },
-    { name: 'image', label: 'Product image', type: 'image', aspect: 'aspect-square', help: 'Transparent PNG or white background works best.' },
+    { name: 'image', label: 'Product image', type: 'image', aspect: 'aspect-square', size: 'product' },
     { name: 'short_description', label: 'Short description (card text)', type: 'textarea', rows: 2 },
     { name: 'is_featured', label: 'Featured on home page', type: 'bool', half: true },
     { name: 'featured_order', label: 'Featured order', type: 'number', half: true, hidden: (v) => !Number(v.is_featured) },

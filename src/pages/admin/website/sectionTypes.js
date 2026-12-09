@@ -56,7 +56,7 @@ export const SECTION_TYPES = {
   },
   split: {
     label: 'Text + image',
-    fields: [...head, S('muted_body', 'Grey text colour', { type: 'bool' }), F.image, F.imagePos, ...buttons2],
+    fields: [...head, S('muted_body', 'Grey text colour', { type: 'bool' }), { ...F.image, size: 'splitImage' }, F.imagePos, ...buttons2],
     items: { label: 'Tick list (optional)', title: 'Point', fields: [{ name: 'title', label: 'Point', required: true }] },
   },
   band: {
@@ -73,7 +73,7 @@ export const SECTION_TYPES = {
       fields: [
         { name: 'title', label: 'Title', half: true, required: true }, { name: 'subtitle', label: 'Subtitle (bold line)', half: true },
         { name: 'body', label: 'Text', type: 'richtext' }, { name: 'list_text', label: 'Tick list', type: 'list' },
-        { name: 'image', label: 'Image (optional)', type: 'image' },
+        { name: 'image', label: 'Image (optional)', type: 'image', size: 'cardImage' },
         { name: 'link_label', label: 'Link text', half: true }, { name: 'link', label: 'Link', half: true },
       ],
     },
@@ -87,7 +87,7 @@ export const SECTION_TYPES = {
     items: {
       label: 'Photos', title: 'Photo', layout: 'grid', thumb: 'image',
       hidden: (section) => section.settings?.source === 'home',
-      fields: [{ name: 'image', label: 'Photo', type: 'image', required: true }, { name: 'title', label: 'Caption' }],
+      fields: [{ name: 'image', label: 'Photo', type: 'image', required: true, size: 'gallery' }, { name: 'title', label: 'Caption' }],
     },
   },
   'gallery-albums': { label: 'All gallery albums', note: 'Albums come from Website → Gallery.', fields: head },
@@ -124,8 +124,8 @@ export const SECTION_TYPES = {
     note: 'Empty fields use the global CTA from Site Settings.',
     fields: [F.heading, { name: 'body', label: 'Text' }, ...buttons2],
   },
-  'rich-text': { label: 'Free text', fields: [...head.slice(0, 2), F.body, F.image, F.centered, ...buttons2] },
-  image: { label: 'Wide image', fields: [...head, F.image, ...buttons] },
+  'rich-text': { label: 'Free text', fields: [...head.slice(0, 2), F.body, { ...F.image, size: 'richText' }, F.centered, ...buttons2] },
+  image: { label: 'Wide image', fields: [...head, { ...F.image, size: 'wideImage' }, ...buttons] },
 };
 
 const COMMON = [

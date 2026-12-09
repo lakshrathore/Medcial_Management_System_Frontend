@@ -16,7 +16,7 @@ export function TestimonialsPage() {
           { name: 'location', label: 'Village / city (optional)', half: true },
           { name: 'quote', label: 'Feedback', type: 'textarea', rows: 4, required: true },
           { name: 'rating', label: 'Stars (optional)', type: 'select', half: true, options: [1, 2, 3, 4, 5].map((n) => ({ value: n, label: '★'.repeat(n) })) },
-          { name: 'photo', label: 'Photo (optional)', type: 'image', aspect: 'aspect-square' },
+          { name: 'photo', label: 'Photo (optional)', type: 'image', size: 'testimonial' },
         ]}
         itemTitle={(t) => t.name}
         itemSubtitle={(t) => t.quote}
@@ -60,7 +60,7 @@ export function CertificatesPage() {
         fields={[
           { name: 'title', label: 'Title', required: true },
           { name: 'description', label: 'Description', type: 'textarea', rows: 2 },
-          { name: 'image', label: 'Scanned certificate', type: 'image', aspect: 'aspect-[3/4]' },
+          { name: 'image', label: 'Scanned certificate', type: 'image', size: 'certificate' },
         ]}
         itemTitle={(c) => c.title}
         itemSubtitle={(c) => (c.image ? 'Image uploaded' : 'No image yet')}

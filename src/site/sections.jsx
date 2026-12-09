@@ -29,7 +29,7 @@ export function ProductCard({ p, labels }) {
   const shop = useCart()?.enabled;
   return (
     <article className="card prod">
-      <div className="im"><Img src={p.image} alt={p.name} /></div>
+      <div className="im"><Img src={p.image} alt={p.name} w={600} /></div>
       <div className="tx">
         {p.category_name && <span className="tag">{p.category_name}</span>}
         <h3>{p.name}</h3>
@@ -138,7 +138,7 @@ function Split({ s }) {
       )}
     </div>
   );
-  const pic = s.image ? <Img src={s.image} alt={s.heading} /> : null;
+  const pic = s.image ? <Img src={s.image} alt={s.heading} w={1200} /> : null;
   return (
     <section className={`s ${bgClass(s)}`}>
       <div className="w">
@@ -171,7 +171,7 @@ function Cards({ s }) {
       <div className={`grid ${hasHead ? '' : 'flush'}`}>
         {s.items.map((i, n) => (
           <div key={i.id} className={placeholder && !i.image ? 'empty' : 'card'}>
-            {i.image && <div className="cimg"><Img src={i.image} alt={i.title} /></div>}
+            {i.image && <div className="cimg"><Img src={i.image} alt={i.title} w={800} /></div>}
             {s.settings.numbered && <span className="num">{String(n + 1).padStart(2, '0')}</span>}
             {i.title && <h3>{i.title}</h3>}
             {i.subtitle && <p><b>{i.subtitle}</b></p>}
@@ -196,7 +196,7 @@ function Gallery({ s }) {
     <Section s={s} center={false}>
       <SectionHead s={s} />
       <div className={`gal ${fromHome ? 'four' : ''}`}>
-        {images.map((g, i) => <Img key={i} src={g.src} alt={g.caption} onClick={() => openLightbox(images, i)} />)}
+        {images.map((g, i) => <Img key={i} src={g.src} alt={g.caption} w={800} onClick={() => openLightbox(images, i)} />)}
       </div>
       {s.button_label && <SmartLink className="btn dark" to={s.button_link}>{s.button_label}</SmartLink>}
     </Section>
@@ -215,7 +215,7 @@ function GalleryAlbums({ s }) {
             <h3>{a.date_label ? `${a.title} · ${a.date_label}` : a.title}</h3>
             {a.description && <p className="sub">{a.description}</p>}
             <div className="gal">
-              {images.map((g, i) => <Img key={i} src={g.src} alt={g.caption} onClick={() => openLightbox(images, i)} />)}
+              {images.map((g, i) => <Img key={i} src={g.src} alt={g.caption} w={800} onClick={() => openLightbox(images, i)} />)}
             </div>
           </div>
         );
@@ -232,7 +232,7 @@ function Testimonials({ s }) {
         {(s.data || []).map((t) => (
           <div key={t.id} className="card quote">
             {t.photo ? (
-              <div className="who"><Img src={t.photo} alt={t.name} fallback={null} /><div><h3>{t.name}</h3>{t.location && <small>{t.location}</small>}</div></div>
+              <div className="who"><Img src={t.photo} alt={t.name} fallback={null} w={160} /><div><h3>{t.name}</h3>{t.location && <small>{t.location}</small>}</div></div>
             ) : <h3>{t.name}</h3>}
             {!!t.rating && <div className="stars">{'★'.repeat(Math.min(5, t.rating))}</div>}
             {!t.photo && t.location && <small className="sub">{t.location}</small>}
@@ -272,7 +272,7 @@ function Certificates({ s }) {
         {(s.data || []).map((c) => (c.image ? (
           <div key={c.id} className="card">
             <div className="cimg" style={{ aspectRatio: '3/4', cursor: 'zoom-in' }}>
-              <Img src={c.image} alt={c.title} onClick={() => openLightbox(withImg, withImg.findIndex((x) => x.src === c.image))} />
+              <Img src={c.image} alt={c.title} w={700} onClick={() => openLightbox(withImg, withImg.findIndex((x) => x.src === c.image))} />
             </div>
             <h3>{c.title}</h3>
             <RichText text={c.description} />
@@ -293,7 +293,7 @@ function Posts({ s }) {
       <div className="grid">
         {(s.data || []).map((p) => (
           <div key={p.id} className={placeholder && !p.image ? 'empty' : 'card'}>
-            {p.image && <div className="cimg"><Img src={p.image} alt={p.title} /></div>}
+            {p.image && <div className="cimg"><Img src={p.image} alt={p.title} w={800} /></div>}
             <h3>{p.title}</h3>
             <p>
               {p.date_label}
@@ -409,7 +409,7 @@ function RichTextSection({ s }) {
     <Section s={s}>
       {s.eyebrow && <span className="eye">{s.eyebrow}</span>}
       {s.heading && <h2>{s.heading}</h2>}
-      {s.image && <Img src={s.image} alt={s.heading} className="rt-img" />}
+      {s.image && <Img src={s.image} alt={s.heading} className="rt-img" w={1600} />}
       <RichText text={s.body} />
       <Buttons s={s} />
     </Section>
@@ -422,7 +422,7 @@ function ImageBanner({ s }) {
     <section className={`s ${bgClass(s)}`}>
       <div className="w">
         <SectionHead s={s} />
-        <Img src={s.image} alt={s.heading} className="wide-img" />
+        <Img src={s.image} alt={s.heading} className="wide-img" w={2000} />
         <Buttons s={s} />
       </div>
     </section>

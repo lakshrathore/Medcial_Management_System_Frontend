@@ -4,6 +4,7 @@ import api from '../../../utils/api';
 import {
   btn, cms, CrudManager, errMsg, PageTitle, Tabs, uploadImages,
 } from './ui';
+import { sizeLabel, sizeOf } from '../../../utils/imageSizes';
 
 const albumFields = [
   { name: 'title', label: 'Album / event name', required: true, half: true, placeholder: 'Kisan Mela, Hisar' },
@@ -12,7 +13,7 @@ const albumFields = [
 ];
 
 const imageFields = [
-  { name: 'image', label: 'Photo', type: 'image', required: true },
+  { name: 'image', label: 'Photo', type: 'image', required: true, size: 'gallery' },
   { name: 'caption', label: 'Caption' },
   { name: 'show_on_home', label: 'Show on home page gallery', type: 'bool', half: true },
 ];
@@ -50,6 +51,7 @@ function AlbumPhotos({ album }) {
         itemSubtitle={(i) => (i.show_on_home ? '★ On home page' : '')}
         headerExtra={(
           <>
+            <span className="text-xs text-gray-500">📐 Best: {sizeLabel(sizeOf('gallery'))}, max 5 MB each</span>
             <button className={btn.primary} disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : '⬆ Upload photos'}</button>
             <input ref={input} type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden
               onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
