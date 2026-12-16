@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSite } from './SiteContext';
-import { Loading, SmartLink, RichText, TickText, Img } from './components';
+import { Loading, SmartLink, RichText, TickText, Img, ZoomImg } from './components';
 import { RenderSection, Cta } from './sections';
 import { img, productEnquiry, publicApi } from './lib';
 import { BuyBox } from './shop';
@@ -138,7 +138,7 @@ export function ProductDetail() {
               )}
             </div>
             {/* the chosen pack's own image, else the product image (key: a new image gets a fresh error state) */}
-            <Img key={pack?.image || p.image} src={pack?.image || p.image} w={1000}
+            <ZoomImg key={pack?.image || p.image} src={pack?.image || p.image} w={1000}
               alt={[p.detail_title || p.name, pack?.image ? pack.label : ''].filter(Boolean).join(' – ')} />
           </div>
         </div>
