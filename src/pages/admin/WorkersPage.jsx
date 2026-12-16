@@ -1,6 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
+import { ImportButtons } from './import/DataImport';
+
+// Salesman (MR) details from the client's SALESMAN sheet (also filled by Import Data → Salesmen)
+const SALESMAN_FIELDS = [
+  { key: 'code', label: 'Code' }, { key: 'designation', label: 'Designation' }, { key: 'email', label: 'Email', type: 'email' },
+  { key: 'headquarter', label: 'Head Quarter' }, { key: 'ex_station', label: 'Ex-Station' }, { key: 'out_station', label: 'Out-Station' },
+  { key: 'city', label: 'City' }, { key: 'state', label: 'State' }, { key: 'country', label: 'Country' },
+  { key: 'division', label: 'Division' }, { key: 'reports_to', label: 'Assigned To (manager)' },
+];
+const DA_FIELDS = [
+  { key: 'da_headquarter', label: 'DA Head Quarter' }, { key: 'da_ex_station', label: 'DA Ex Station' }, { key: 'da_out_station', label: 'DA Out Station' },
+  { key: 'da_intransit', label: 'DA In Transit' }, { key: 'da_other', label: 'DA Other' },
+];
+const EXTRA_KEYS = [...SALESMAN_FIELDS, ...DA_FIELDS].map((f) => f.key);
+const blankExtra = () => Object.fromEntries(EXTRA_KEYS.map((k) => [k, '']));
 
 export default function WorkersPage() {
   const [workers, setWorkers] = useState([]);
@@ -13,7 +28,7 @@ export default function WorkersPage() {
   const [deleting, setDeleting] = useState(null); // { worker, history } from /delete-check
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ name: '', username: '', password: '', phone: '', role: 'worker', hourly_rate: '', department_ids: [], area_ids: [] });
+  const [form, setForm] = useState({ name: '', username: '', password: '', phone: '', role: 'worker', hourly_rate: '', department_ids: [], area_ids: [], ...blankExtra() });
 
   const load = async () => {
     setLoading(true);
@@ -28,7 +43,7 @@ export default function WorkersPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: '', username: '', password: '', phone: '', role: 'worker', hourly_rate: '', department_ids: [], area_ids: [] });
+    setForm({ name: '', username: '', password: '', phone: '', role: roleFilter === 'field_worker' ? 'field_worker' : 'worker', hourly_rate: '', department_ids: [], area_ids: [], ...blankExtra() });
     setShowModal(true);
   };
 
@@ -39,6 +54,7 @@ export default function WorkersPage() {
       role: w.role, hourly_rate: w.hourly_rate || '',
       department_ids: w.departments?.map(d => d.id) || [],
       area_ids: w.areas?.map(a => a.id) || [],
+      ...Object.fromEntries(EXTRA_KEYS.map((k) => [k, w[k] ?? ''])),
     });
     setShowModal(true);
   };
@@ -96,9 +112,13 @@ export default function WorkersPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-white">Workers</h1>
+        <div className="flex flex-wrap gap-2 justify-end">
+        <span className="text-slate-400 text-xs self-center hidden md:inline">Salesmen (MR):</span>
+        <ImportButtons type="salesmen" onImported={load} compact />
         <button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 transition">
           <span>+</span> Add Worker
         </button>
+        </div>
       </div>
 
       <div className="flex gap-2 mb-4 flex-wrap">
@@ -132,10 +152,12 @@ export default function WorkersPage() {
                 </div>
               </div>
               <h3 className="text-white font-semibold">{w.name}</h3>
-              <p className="text-slate-400 text-sm">@{w.username}</p>
+              <p className="text-slate-400 text-sm">@{w.username}{w.code && w.code !== w.username ? ` · ${w.code}` : ''}</p>
               <div className="mt-2 space-y-1 text-xs text-slate-500">
                 <div>{ROLE_LABEL[w.role]}</div>
                 {w.phone && <div>📞 {w.phone}</div>}
+                {(w.designation || w.headquarter) && <div>🏢 {[w.designation, w.headquarter && `HQ ${w.headquarter}`].filter(Boolean).join(' · ')}</div>}
+                {w.reports_to && <div>👤 Reports to {w.reports_to}</div>}
                 {w.hourly_rate > 0 && <div>💰 ₹{w.hourly_rate}/hr</div>}
               </div>
               {w.departments?.length > 0 && (
@@ -243,6 +265,21 @@ export default function WorkersPage() {
                     ))}
                   </div>
                 </div>
+              )}
+              {form.role === 'field_worker' && (
+                <details className="bg-slate-900/40 border border-slate-700 rounded-xl p-3" open={!!(form.code || form.headquarter || form.designation)}>
+                  <summary className="text-slate-300 text-sm font-medium cursor-pointer">Salesman (MR) details</summary>
+                  <div className="grid grid-cols-2 gap-3 mt-3">
+                    {[...SALESMAN_FIELDS, ...DA_FIELDS].map(f => (
+                      <div key={f.key}>
+                        <label className="text-slate-400 text-xs font-medium block mb-1">{f.label}</label>
+                        <input type={f.type || (f.key.startsWith('da_') ? 'number' : 'text')} min="0" value={form[f.key]}
+                          onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+                          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500" />
+                      </div>
+                    ))}
+                  </div>
+                </details>
               )}
               {form.role === 'field_worker' && (
                 <div>

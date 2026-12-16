@@ -11,6 +11,9 @@ import OrderDetailPage from './pages/admin/OrderDetailPage';
 import WorkersPage from './pages/admin/WorkersPage';
 import DepartmentsPage from './pages/admin/DepartmentsPage';
 import DoctorsPage from './pages/admin/DoctorsPage';
+import DrugsPage from './pages/admin/DrugsPage';
+import StockistsPage from './pages/admin/StockistsPage';
+import ImportDataPage from './pages/admin/import/ImportDataPage';
 import AreasPage from './pages/admin/AreasPage';
 import VisitPlansPage from './pages/admin/VisitPlansPage';
 import FieldTrackingPage from './pages/admin/FieldTrackingPage';
@@ -87,6 +90,9 @@ function AppRoutes() {
         <Route path="departments" element={<DepartmentsPage />} />
         <Route path="doctors" element={<DoctorsPage />} />
         <Route path="areas" element={<AreasPage />} />
+        <Route path="drugs" element={<DrugsPage />} />
+        <Route path="stockists" element={<StockistsPage />} />
+        <Route path="import" element={<ImportDataPage />} />
         <Route path="visit-plans" element={<VisitPlansPage />} />
         <Route path="field-tracking" element={<FieldTrackingPage />} />
         <Route path="reports" element={<ReportsPage />} />

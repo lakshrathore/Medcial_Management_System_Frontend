@@ -1,6 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
+import { ImportButtons } from './import/DataImport';
+
+const EMPTY_FORM = {
+  name: '', specialization: '', clinic_name: '', phone: '', email: '', address: '', area_id: '', latitude: '', longitude: '',
+  city: '', state: '', division: '', category: '', assigned_to: '', zone: '',
+};
+const EXTRA_FIELDS = [
+  { key: 'city', label: 'City' }, { key: 'state', label: 'State' }, { key: 'division', label: 'Division' },
+  { key: 'category', label: 'Category' }, { key: 'assigned_to', label: 'Assigned To' }, { key: 'zone', label: 'Zone' },
+];
 
 export default function DoctorsPage() {
   const [doctors, setDoctors] = useState([]);
@@ -10,7 +20,7 @@ export default function DoctorsPage() {
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
   const [filterArea, setFilterArea] = useState('');
-  const [form, setForm] = useState({ name: '', specialization: '', clinic_name: '', phone: '', email: '', address: '', area_id: '', latitude: '', longitude: '' });
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const load = async () => {
     setLoading(true);
@@ -28,13 +38,16 @@ export default function DoctorsPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: '', specialization: '', clinic_name: '', phone: '', email: '', address: '', area_id: '', latitude: '', longitude: '' });
+    setForm(EMPTY_FORM);
     setShowModal(true);
   };
 
   const openEdit = (doc) => {
     setEditing(doc);
-    setForm({ name: doc.name, specialization: doc.specialization || '', clinic_name: doc.clinic_name || '', phone: doc.phone || '', email: doc.email || '', address: doc.address || '', area_id: doc.area_id || '', latitude: doc.latitude ?? '', longitude: doc.longitude ?? '' });
+    setForm({
+      ...Object.fromEntries(Object.keys(EMPTY_FORM).map((k) => [k, doc[k] ?? ''])),
+      latitude: doc.latitude ?? '', longitude: doc.longitude ?? '',
+    });
     setShowModal(true);
   };
 
@@ -79,15 +92,19 @@ export default function DoctorsPage() {
     } catch (err) { toast.error(err.response?.data?.message || 'Could not deactivate doctor'); }
   };
 
-  const filtered = doctors.filter(d => !search || d.name.toLowerCase().includes(search.toLowerCase()) || d.clinic_name?.toLowerCase().includes(search.toLowerCase()) || d.specialization?.toLowerCase().includes(search.toLowerCase()));
+  const q = search.toLowerCase();
+  const filtered = doctors.filter(d => !search || [d.name, d.clinic_name, d.specialization, d.city, d.assigned_to].some(v => v?.toLowerCase().includes(q)));
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-white">Doctors</h1>
+        <div className="flex flex-wrap gap-2 justify-end">
+        <ImportButtons type="doctors" onImported={load} compact />
         <button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 transition">
           <span>+</span> Add Doctor
         </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-3 mb-4">
@@ -101,6 +118,7 @@ export default function DoctorsPage() {
           <option value="">All Areas</option>
           {areas.map(a => <option key={a.id} value={a.id}>{a.name} - {a.city}</option>)}
         </select>
+        <span className="text-slate-500 text-sm self-center">{filtered.length} doctor(s)</span>
       </div>
 
       {loading ? (
@@ -122,7 +140,9 @@ export default function DoctorsPage() {
               {doc.clinic_name && <p className="text-slate-400 text-sm mt-1">{doc.clinic_name}</p>}
               <div className="mt-2 space-y-1 text-xs text-slate-500">
                 {doc.phone && <div>📞 {doc.phone}</div>}
-                {doc.area_name && <div>📍 {doc.area_name}, {doc.city}</div>}
+                {(doc.city || doc.area_name) && <div>📍 {[doc.area_name, doc.city || doc.area_city, doc.state].filter(Boolean).join(', ')}</div>}
+                {doc.assigned_to && <div>👤 {doc.assigned_to}</div>}
+                {(doc.category || doc.division) && <div>🏷️ {[doc.category, doc.division].filter(Boolean).join(' · ')}</div>}
                 {doc.address && <div className="truncate">🏠 {doc.address}</div>}
                 {doc.latitude && <div className="text-slate-600">GPS: {parseFloat(doc.latitude).toFixed(4)}, {parseFloat(doc.longitude).toFixed(4)}</div>}
               </div>
@@ -162,6 +182,15 @@ export default function DoctorsPage() {
                   <option value="">-- Select Area --</option>
                   {areas.map(a => <option key={a.id} value={a.id}>{a.name} - {a.city}</option>)}
                 </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {EXTRA_FIELDS.map(f => (
+                  <div key={f.key}>
+                    <label className="text-slate-300 text-sm font-medium block mb-1.5">{f.label}</label>
+                    <input type="text" value={form[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+                      className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500" />
+                  </div>
+                ))}
               </div>
               <div>
                 <label className="text-slate-300 text-sm font-medium block mb-1.5">Address</label>
