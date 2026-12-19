@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { useSite } from './SiteContext';
@@ -16,6 +16,8 @@ export const ORDER_STATUS = {
 };
 export const PAYMENT_STATUS = {
   pending: 'Payment pending', submitted: 'Payment under verification', verified: 'Payment received', rejected: 'Payment not received',
+  paid: 'Paid online', failed: 'Payment failed', partially_refunded: 'Partly refunded', refunded: 'Refunded',
+  cod_pending: 'Cash on delivery', cod_collected: 'Paid in cash',
 };
 const STEPS = ['new', 'confirmed', 'packed', 'shipped', 'delivered'];
 
@@ -226,8 +228,13 @@ export function CheckoutPage() {
     try { return { ...JSON.parse(localStorage.getItem('bv_customer_v1')), customer_note: '', website: '' }; } catch { return {}; }
   });
   const [state, setState] = useState({ busy: false, err: '' });
+  const [payMethod, setPayMethod] = useState('');
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   useMeta('Checkout');
+
+  // first available payment method unless the customer chose one that is still offered
+  const payOptions = q?.payment_methods || [];
+  const chosenPay = payOptions.some((m) => m.id === payMethod) ? payMethod : payOptions[0]?.id || '';
 
   // pick the first available option if none (or an unavailable one) is chosen
   useEffect(() => {
@@ -252,9 +259,11 @@ export function CheckoutPage() {
     e.preventDefault();
     if (!PHONE_RE.test(cleanPhone(form.phone))) return setState({ busy: false, err: 'Please enter a valid 10-digit mobile number' });
     if (needsAddress && !/^\d{6}$/.test(String(form.pincode || '').trim())) return setState({ busy: false, err: 'Please enter a valid 6-digit PIN code' });
+    if (!chosenPay) return setState({ busy: false, err: 'Please choose a payment method' });
     setState({ busy: true, err: '' });
     try {
       const r = await publicApi.post('/orders', cart.payload({
+        payment_method: chosenPay,
         customer_name: form.customer_name, phone: form.phone, email: form.email, address: needsAddress ? form.address : '',
         city: form.city, state: form.state, pincode: needsAddress ? form.pincode : '', customer_note: form.customer_note, website: form.website,
       }));
@@ -262,7 +271,8 @@ export function CheckoutPage() {
       try { localStorage.setItem('bv_customer_v1', JSON.stringify({ customer_name: n, phone, email, address, city, state: st, pincode })); } catch { /* ignore */ }
       rememberOrder(r.data.order_no, r.data.phone);
       cart.clear();
-      navigate(`/order/${r.data.order_no}?new=1`, { replace: true });
+      // online payment: the order page opens Razorpay Checkout straight away (and offers "Pay now" again later)
+      navigate(`/order/${r.data.order_no}?new=1${r.data.payment_method === 'razorpay' ? '&pay=1' : ''}`, { replace: true });
     } catch (err) {
       setState({ busy: false, err: errText(err) });
     }
@@ -271,7 +281,7 @@ export function CheckoutPage() {
 
   return (
     <>
-      <PageHeader title="Checkout" subtitle="Pay securely by UPI after placing your order." />
+      <PageHeader title="Checkout" subtitle="Choose delivery and payment, then place your order." />
       <section className="s"><div className="w">
         <form className="shop2" onSubmit={submit}>
           <div className="stack">
@@ -324,11 +334,22 @@ export function CheckoutPage() {
                 {q.coupon_error && <div className="msg err">Coupon: {q.coupon_error}</div>}
                 {q.delivery_error && <div className="msg err">{q.delivery_error}</div>}
                 {q.min_order_error && <div className="msg err">{q.min_order_error}</div>}
-                <div className="pay-note"><b>Payment: UPI</b><span>You will see a QR code and our UPI ID after placing the order.</span></div>
+                <div className="pay-pick">
+                  <b>Payment</b>
+                  <div className="opts">
+                    {payOptions.map((m) => (
+                      <label key={m.id} className={`opt ${chosenPay === m.id ? 'on' : ''}`}>
+                        <input type="radio" name="pm" checked={chosenPay === m.id} onChange={() => setPayMethod(m.id)} />
+                        <span><b>{m.label}</b><small>{m.description}</small></span>
+                      </label>
+                    ))}
+                    {!payOptions.length && <div className="msg err">No payment method is available right now. Please call us to order.</div>}
+                  </div>
+                </div>
                 {settings.checkout_note && <RichText text={settings.checkout_note} className="mut small" />}
                 {state.err && <div className="msg err">{state.err}</div>}
-                <button className="btn dark wide" disabled={state.busy || !q.delivery || q.errors.length > 0 || !!q.min_order_error || !!q.coupon_error}>
-                  {state.busy ? 'Placing order…' : `Place order · ${rupees(q.total)}`}
+                <button className="btn dark wide" disabled={state.busy || !chosenPay || !q.delivery || q.errors.length > 0 || !!q.min_order_error || !!q.coupon_error}>
+                  {state.busy ? 'Placing order…' : chosenPay === 'razorpay' ? `Continue to pay · ${rupees(q.total)}` : `Place order · ${rupees(q.total)}`}
                 </button>
                 <Link className="lnk center" to="/cart">← Back to cart</Link>
               </Summary>
@@ -414,6 +435,75 @@ function UpiPay({ order, phone, onPaid }) {
   );
 }
 
+// Razorpay Standard Checkout. The server creates the Razorpay order for the stored order
+// total and marks the order paid only after checking the payment itself.
+function loadRazorpay() {
+  if (window.Razorpay) return Promise.resolve(window.Razorpay);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.async = true;
+    s.onload = () => (window.Razorpay ? resolve(window.Razorpay) : reject(new Error('Razorpay did not load')));
+    s.onerror = () => { s.remove(); reject(new Error('Razorpay did not load')); };
+    document.body.appendChild(s);
+  });
+}
+
+function OnlinePay({ order, phone, autoOpen, onPaid }) {
+  const [state, setState] = useState({ busy: false, err: '', info: '' });
+  const opened = useRef(false);
+  const orderNo = order.order_no;
+
+  const pay = useCallback(async () => {
+    setState({ busy: true, err: '', info: '' });
+    try {
+      const path = `/orders/${encodeURIComponent(orderNo)}/razorpay`;
+      const [Razorpay, r] = await Promise.all([loadRazorpay(), publicApi.post(path, { phone })]);
+      const c = r.data;
+      const checkout = new Razorpay({
+        key: c.key_id,
+        order_id: c.razorpay_order_id,
+        amount: c.amount,
+        currency: c.currency,
+        name: c.name,
+        description: c.description,
+        prefill: c.prefill,
+        notes: { order_no: orderNo },
+        theme: { color: '#0b5d3b' },
+        handler: async (resp) => {
+          setState({ busy: true, err: '', info: 'Confirming your payment…' });
+          try {
+            const v = await publicApi.post(`${path}/verify`, { phone, ...resp });
+            onPaid(v.data);
+          } catch (e) {
+            setState({ busy: false, info: '', err: errText(e, 'We could not confirm the payment yet. If money was deducted, this page will update within a few minutes: please refresh it.') });
+          }
+        },
+        modal: { ondismiss: () => setState((s) => (s.info ? s : { busy: false, err: '', info: '' })) },
+      });
+      checkout.on('payment.failed', (resp) => setState({ busy: false, info: '', err: `Payment failed: ${resp?.error?.description || 'please try again'}` }));
+      checkout.open();
+    } catch (e) {
+      setState({ busy: false, info: '', err: e?.response ? errText(e) : 'Could not open the payment window. Check your internet and try again.' });
+    }
+  }, [orderNo, phone, onPaid]);
+
+  useEffect(() => {
+    if (autoOpen && !opened.current) { opened.current = true; pay(); }
+  }, [autoOpen, pay]);
+
+  return (
+    <div className="card upi">
+      <h3>{order.payment_status === 'failed' ? 'Payment failed: please try again' : 'Complete your payment'}</h3>
+      <div className="amt">{rupees(order.total)}</div>
+      <p className="mut">Pay securely with UPI, card, net banking or a wallet. Your order is confirmed as soon as the payment goes through.</p>
+      {state.info && <div className="msg ok">{state.info}</div>}
+      {state.err && <div className="msg err">{state.err}</div>}
+      <button type="button" className="btn dark" onClick={pay} disabled={state.busy}>{state.busy ? 'Please wait…' : `Pay now · ${rupees(order.total)}`}</button>
+    </div>
+  );
+}
+
 function Track({ order }) {
   if (order.status === 'cancelled') return <div className="msg err">This order was cancelled. Please contact us if you have any questions.</div>;
   const at = STEPS.indexOf(order.status);
@@ -444,6 +534,7 @@ export function OrderPage() {
   const [phone, setPhone] = useState(() => rememberedPhone(orderNo));
   const [state, setState] = useState({ loading: !!rememberedPhone(orderNo), order: null, err: '' });
   const [justPaid, setJustPaid] = useState(false);
+  const onlinePaid = useCallback((next) => setState((s) => ({ ...s, order: next })), []);
   useMeta(`Order ${orderNo}`);
 
   useEffect(() => {
@@ -485,7 +576,15 @@ export function OrderPage() {
                   <p className="mut">Thank you! We will check your payment and confirm the order soon.{o.payment_ref ? ` Reference: ${o.payment_ref}` : ''}</p>
                 </div>
               )}
-              {o.payment_status === 'verified' && <div className="msg ok">Payment of {rupees(o.total)} received. Thank you!</div>}
+              {o.pay_online && <OnlinePay order={o} phone={phone} autoOpen={params.get('pay') === '1'} onPaid={onlinePaid} />}
+              {['verified', 'paid'].includes(o.payment_status) && <div className="msg ok">Payment of {rupees(o.total)} received. Thank you!</div>}
+              {['refunded', 'partially_refunded'].includes(o.payment_status) && (
+                <div className="msg ok">{rupees(o.refunded_amount)} has been refunded to your original payment method. It can take 5–7 working days to show in your account.</div>
+              )}
+              {o.payment_status === 'cod_pending' && o.status !== 'cancelled' && (
+                <div className="card"><h3>Cash on delivery</h3><p className="mut">Please keep <b>{rupees(o.total)}</b> ready to pay when your order is delivered.</p></div>
+              )}
+              {o.payment_status === 'cod_collected' && <div className="msg ok">Cash payment of {rupees(o.total)} received. Thank you!</div>}
               <div className="card">
                 <h3>Order status</h3>
                 <Track order={o} />

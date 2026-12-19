@@ -481,6 +481,10 @@
 .bv .fgrid .full { grid-column: 1 / -1; }
 .bv .pay-note { display: grid; gap: 2px; background: var(--mint); border-radius: 12px; padding: 12px 14px; font-size: .88rem; }
 .bv .pay-note span { color: var(--mut); }
+.bv .pay-pick { margin: 6px 0 4px; }
+.bv .pay-pick > b { display: block; font-size: .95rem; }
+.bv .pay-pick .opt { grid-template-columns: auto 1fr; padding: 11px 14px; }
+.bv .pay-pick .opt small { font-size: .8rem; }
 .bv .msg.big { font-size: 1rem; padding: 16px 18px; }
 .bv .narrow { max-width: 460px; margin: 0 auto; }
 .bv .card.form { margin-top: 0; }

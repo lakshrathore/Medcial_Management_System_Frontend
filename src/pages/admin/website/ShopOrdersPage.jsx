@@ -6,7 +6,12 @@ import {
 } from './ui';
 
 const STATUS = [['', 'All'], ['new', 'New'], ['confirmed', 'Confirmed'], ['packed', 'Packed'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']];
-const PAY = [['', 'Any payment'], ['submitted', 'To verify'], ['pending', 'Not paid'], ['verified', 'Paid'], ['rejected', 'Rejected']];
+const PAY = [
+  ['', 'Any payment'], ['paid', 'Paid online'], ['submitted', 'UPI screenshot to verify'], ['verified', 'UPI paid'], ['pending', 'Not paid'],
+  ['failed', 'Online payment failed'], ['rejected', 'UPI rejected'], ['cod_pending', 'COD: to collect'], ['cod_collected', 'COD: collected'],
+  ['partially_refunded', 'Partly refunded'], ['refunded', 'Refunded'],
+];
+const METHOD = { razorpay: '💳 Online', upi: '📱 UPI', cod: '💵 COD' };
 const STATUS_BADGE = {
   new: 'bg-blue-500/20 text-blue-300', confirmed: 'bg-indigo-500/20 text-indigo-300', packed: 'bg-amber-500/20 text-amber-300',
   shipped: 'bg-cyan-500/20 text-cyan-300', delivered: 'bg-emerald-500/20 text-emerald-300', cancelled: 'bg-slate-700 text-slate-400',
@@ -14,7 +19,11 @@ const STATUS_BADGE = {
 const PAY_BADGE = {
   pending: ['bg-slate-600 text-slate-200', 'Not paid'], submitted: ['bg-amber-500/25 text-amber-300', '⏳ Screenshot to verify'],
   verified: ['bg-emerald-500/20 text-emerald-300', '✓ Paid'], rejected: ['bg-red-500/20 text-red-300', '✗ Payment rejected'],
+  paid: ['bg-emerald-500/20 text-emerald-300', '✓ Paid online'], failed: ['bg-red-500/20 text-red-300', '✗ Payment failed'],
+  partially_refunded: ['bg-purple-500/20 text-purple-300', '↩ Partly refunded'], refunded: ['bg-purple-500/20 text-purple-300', '↩ Refunded'],
+  cod_pending: ['bg-slate-600 text-slate-200', '💵 COD: to collect'], cod_collected: ['bg-emerald-500/20 text-emerald-300', '✓ Cash collected'],
 };
+const payBadge = (s) => PAY_BADGE[s] || ['bg-slate-600 text-slate-200', s];
 const rs = (v) => `₹${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const when = (d) => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
@@ -58,6 +67,118 @@ function Screenshot({ order }) {
   );
 }
 
+const RZP_DASH = 'https://dashboard.razorpay.com/app';
+const PAY_ROW = {
+  captured: 'text-emerald-300', refunded: 'text-purple-300', failed: 'text-red-300', authorized: 'text-amber-300', processed: 'text-emerald-300', pending: 'text-amber-300',
+};
+
+/** Razorpay payment: ids, attempts, refunds and the refund form. Paid status is set by the server only. */
+function OnlinePayment({ o, onRefunded }) {
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const refund = async () => {
+    const value = String(amount).trim() || String(o.refundable);
+    if (!window.confirm(`Refund ₹${value} to the customer's original payment method for order ${o.order_no}? This cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      const r = await api.post(cms(`/orders/${o.id}/refund`), { amount: String(amount).trim() || null, note });
+      toast.success(r.data.message);
+      setAmount(''); setNote('');
+      await onRefunded();
+    } catch (e) { toast.error(errMsg(e, 'Refund failed')); }
+    setBusy(false);
+  };
+  return (
+    <div className={`${card} p-4 space-y-3`}>
+      <div className="flex flex-wrap justify-between gap-2">
+        <div>
+          <div className="text-white font-semibold">
+            Online payment (Razorpay) · {rs(o.total)}
+            {o.razorpay_test_mode && <span className="ml-2 text-xs bg-amber-500/25 text-amber-200 rounded-full px-2 py-0.5">TEST MODE</span>}
+          </div>
+          <div className="text-slate-400 text-sm">
+            {o.paid_at ? `Paid ${when(o.paid_at)}` : 'Not paid yet: the customer can pay from their order page.'}
+            {o.refunded_amount > 0 && <span className="text-purple-300"> · refunded {rs(o.refunded_amount)}</span>}
+          </div>
+        </div>
+        <div className="text-xs text-slate-400 space-y-0.5 text-right">
+          {o.razorpay_order_id && <div>Order: <a className="font-mono text-blue-300" href={`${RZP_DASH}/orders/${o.razorpay_order_id}`} target="_blank" rel="noreferrer">{o.razorpay_order_id}</a></div>}
+          {o.razorpay_payment_id && <div>Payment: <a className="font-mono text-blue-300" href={`${RZP_DASH}/payments/${o.razorpay_payment_id}`} target="_blank" rel="noreferrer">{o.razorpay_payment_id}</a></div>}
+        </div>
+      </div>
+
+      {o.payments?.length > 0 && (
+        <table className="w-full text-xs">
+          <thead><tr className="text-slate-500 text-left"><th className="py-1">Payment attempt</th><th>Method</th><th>Status</th><th className="text-right">Amount</th><th className="text-right">When</th></tr></thead>
+          <tbody>
+            {o.payments.map((p) => (
+              <tr key={p.razorpay_payment_id} className="border-t border-slate-700/60 align-top">
+                <td className="py-1.5 font-mono text-slate-300">{p.razorpay_payment_id}</td>
+                <td className="text-slate-300">{p.method || '–'}</td>
+                <td className={PAY_ROW[p.status] || 'text-slate-300'}>
+                  {p.status}{p.error_description && <div className="text-slate-400">{p.error_description}</div>}
+                </td>
+                <td className="text-right text-white">{rs(p.amount)}</td>
+                <td className="text-right text-slate-400">{when(p.captured_at || p.updated_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {o.refunds?.length > 0 && (
+        <table className="w-full text-xs">
+          <thead><tr className="text-slate-500 text-left"><th className="py-1">Refund</th><th>Status</th><th>Note</th><th className="text-right">Amount</th><th className="text-right">When</th></tr></thead>
+          <tbody>
+            {o.refunds.map((f) => (
+              <tr key={f.razorpay_refund_id} className="border-t border-slate-700/60">
+                <td className="py-1.5 font-mono text-slate-300">{f.razorpay_refund_id}</td>
+                <td className={PAY_ROW[f.status] || 'text-slate-300'}>{f.status === 'pending' ? 'in progress' : f.status}</td>
+                <td className="text-slate-400">{[f.note, f.created_by_name && `by ${f.created_by_name}`].filter(Boolean).join(' · ') || '–'}</td>
+                <td className="text-right text-white">{rs(f.amount)}</td>
+                <td className="text-right text-slate-400">{when(f.created_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {o.refundable > 0 && (
+        <div className="bg-slate-900/50 border border-slate-700 rounded-xl p-3">
+          <div className="text-slate-300 text-sm font-medium mb-2">Refund (up to {rs(o.refundable)})</div>
+          <div className="flex flex-wrap gap-2">
+            <input className={`${inputCls} !w-36`} type="number" min="1" step="0.01" max={o.refundable} value={amount}
+              onChange={(e) => setAmount(e.target.value)} placeholder={`${o.refundable} (full)`} aria-label="Refund amount" />
+            <input className={`${inputCls} flex-1 min-w-[10rem]`} value={note} maxLength={255} onChange={(e) => setNote(e.target.value)} placeholder="Reason (optional)" />
+            <button className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-xl text-sm font-medium disabled:opacity-50" disabled={busy} onClick={refund}>
+              {busy ? 'Refunding…' : '↩ Refund'}
+            </button>
+          </div>
+          <p className="text-slate-500 text-xs mt-1.5">Leave the amount empty for a full refund. The money goes back to the customer's original payment method.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CodPayment({ o, busy, patch }) {
+  return (
+    <div className={`${card} p-4 flex flex-wrap justify-between items-center gap-3`}>
+      <div>
+        <div className="text-white font-semibold">Cash on delivery · {rs(o.total)}</div>
+        <div className="text-slate-400 text-sm">{o.payment_status === 'cod_collected' ? 'Cash collected.' : 'Collect the cash on delivery, then mark it here.'}</div>
+      </div>
+      {o.payment_status === 'cod_collected' ? (
+        <button className={btn.ghost} disabled={busy} onClick={() => patch({ payment_status: 'cod_pending' }, 'Marked as not collected')}>Undo</button>
+      ) : (
+        <button className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-medium disabled:opacity-50" disabled={busy}
+          onClick={() => patch({ payment_status: 'cod_collected' }, 'Cash marked as collected')}>✓ Mark cash collected</button>
+      )}
+    </div>
+  );
+}
+
 function OrderModal({ id, onClose, onChanged }) {
   const [o, setO] = useState(null);
   const [form, setForm] = useState({});
@@ -96,11 +217,14 @@ function OrderModal({ id, onClose, onChanged }) {
         <div className="space-y-5">
           <div className="flex flex-wrap gap-2 items-center">
             <Badge cls={STATUS_BADGE[o.status]}>{o.status}</Badge>
-            <Badge cls={PAY_BADGE[o.payment_status][0]}>{PAY_BADGE[o.payment_status][1]}</Badge>
+            <Badge cls={payBadge(o.payment_status)[0]}>{payBadge(o.payment_status)[1]}</Badge>
             <span className="text-slate-500 text-xs">Placed {when(o.created_at)}</span>
           </div>
 
           {/* Payment */}
+          {o.payment_method === 'razorpay' && <OnlinePayment o={o} onRefunded={async () => { await load(); onChanged(); }} />}
+          {o.payment_method === 'cod' && <CodPayment o={o} busy={busy} patch={patch} />}
+          {o.payment_method === 'upi' && (
           <div className={`${card} p-4 ${o.payment_status === 'submitted' ? '!border-amber-500/60' : ''}`}>
             <div className="flex flex-wrap justify-between gap-3 mb-3">
               <div>
@@ -128,6 +252,7 @@ function OrderModal({ id, onClose, onChanged }) {
             <Screenshot order={o} />
             <p className="text-slate-500 text-xs mt-2">Check the amount and reference in your bank / UPI app before marking as paid.</p>
           </div>
+          )}
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div className={`${card} p-4 text-sm`}>
@@ -217,9 +342,9 @@ export default function ShopOrdersPage() {
   const close = useCallback(() => setOpen(null), []);
 
   const exportCsv = () => {
-    const head = ['Date', 'Order', 'Name', 'Phone', 'City', 'Delivery', 'Items', 'Total', 'Status', 'Payment'];
+    const head = ['Date', 'Order', 'Name', 'Phone', 'City', 'Delivery', 'Items', 'Total', 'Status', 'Payment method', 'Payment'];
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = [head, ...data.orders.map((o) => [when(o.created_at), o.order_no, o.customer_name, o.phone, o.city, o.delivery_name, o.item_count, o.total, o.status, o.payment_status])]
+    const csv = [head, ...data.orders.map((o) => [when(o.created_at), o.order_no, o.customer_name, o.phone, o.city, o.delivery_name, o.item_count, o.total, o.status, o.payment_method, o.payment_status])]
       .map((r) => r.map(esc).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv' }));
@@ -229,7 +354,7 @@ export default function ShopOrdersPage() {
 
   return (
     <div className="max-w-5xl">
-      <PageTitle title="Shop Orders" subtitle="Orders placed on the website. Check the UPI screenshot, mark as paid, then update the status as you pack and ship.">
+      <PageTitle title="Shop Orders" subtitle="Orders placed on the website. Online (Razorpay) payments are confirmed automatically; check UPI screenshots and collect COD by hand. Then update the status as you pack and ship.">
         <button className={btn.ghost} onClick={exportCsv} disabled={!data?.orders?.length}>Export CSV</button>
       </PageTitle>
       {data && (data.counts.to_verify > 0 || data.counts.new_orders > 0) && (
@@ -266,7 +391,8 @@ export default function ShopOrdersPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-white font-semibold font-mono">{o.order_no}</span>
                   <Badge cls={STATUS_BADGE[o.status]}>{o.status}</Badge>
-                  <Badge cls={PAY_BADGE[o.payment_status][0]}>{PAY_BADGE[o.payment_status][1]}</Badge>
+                  <Badge cls={payBadge(o.payment_status)[0]}>{payBadge(o.payment_status)[1]}</Badge>
+                  <span className="text-slate-500 text-xs">{METHOD[o.payment_method] || ''}</span>
                 </div>
                 <div className="text-slate-400 text-sm truncate">
                   {o.customer_name} · {o.phone}{o.city ? ` · ${o.city}` : ''} · {o.delivery_name}
