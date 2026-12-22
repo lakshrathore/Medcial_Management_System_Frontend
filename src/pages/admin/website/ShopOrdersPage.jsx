@@ -4,6 +4,7 @@ import api from '../../../utils/api';
 import {
   btn, card, cms, errMsg, imgUrl, inputCls, Modal, PageTitle, Spinner, Tabs,
 } from './ui';
+import { DelhiveryHeaderButtons, DelhiveryPanel } from './DelhiveryPanel';
 
 const STATUS = [['', 'All'], ['new', 'New'], ['confirmed', 'Confirmed'], ['packed', 'Packed'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']];
 const PAY = [
@@ -224,6 +225,9 @@ function OrderModal({ id, onClose, onChanged }) {
           {/* Payment */}
           {o.payment_method === 'razorpay' && <OnlinePayment o={o} onRefunded={async () => { await load(); onChanged(); }} />}
           {o.payment_method === 'cod' && <CodPayment o={o} busy={busy} patch={patch} />}
+          {/* Shipping */}
+          <DelhiveryPanel o={o} onChanged={async () => { await load(); onChanged(); }} />
+
           {o.payment_method === 'upi' && (
           <div className={`${card} p-4 ${o.payment_status === 'submitted' ? '!border-amber-500/60' : ''}`}>
             <div className="flex flex-wrap justify-between gap-3 mb-3">
@@ -342,9 +346,9 @@ export default function ShopOrdersPage() {
   const close = useCallback(() => setOpen(null), []);
 
   const exportCsv = () => {
-    const head = ['Date', 'Order', 'Name', 'Phone', 'City', 'Delivery', 'Items', 'Total', 'Status', 'Payment method', 'Payment'];
+    const head = ['Date', 'Order', 'Name', 'Phone', 'City', 'Delivery', 'Items', 'Total', 'Status', 'Payment method', 'Payment', 'AWB'];
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = [head, ...data.orders.map((o) => [when(o.created_at), o.order_no, o.customer_name, o.phone, o.city, o.delivery_name, o.item_count, o.total, o.status, o.payment_method, o.payment_status])]
+    const csv = [head, ...data.orders.map((o) => [when(o.created_at), o.order_no, o.customer_name, o.phone, o.city, o.delivery_name, o.item_count, o.total, o.status, o.payment_method, o.payment_status, o.awb])]
       .map((r) => r.map(esc).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv' }));
@@ -355,6 +359,7 @@ export default function ShopOrdersPage() {
   return (
     <div className="max-w-5xl">
       <PageTitle title="Shop Orders" subtitle="Orders placed on the website. Online (Razorpay) payments are confirmed automatically; check UPI screenshots and collect COD by hand. Then update the status as you pack and ship.">
+        <DelhiveryHeaderButtons onChanged={load} />
         <button className={btn.ghost} onClick={exportCsv} disabled={!data?.orders?.length}>Export CSV</button>
       </PageTitle>
       {data && (data.counts.to_verify > 0 || data.counts.new_orders > 0) && (
@@ -393,6 +398,7 @@ export default function ShopOrdersPage() {
                   <Badge cls={STATUS_BADGE[o.status]}>{o.status}</Badge>
                   <Badge cls={payBadge(o.payment_status)[0]}>{payBadge(o.payment_status)[1]}</Badge>
                   <span className="text-slate-500 text-xs">{METHOD[o.payment_method] || ''}</span>
+                  {o.awb && <span className="text-cyan-300/80 text-xs font-mono">🚚 {o.awb}</span>}
                 </div>
                 <div className="text-slate-400 text-sm truncate">
                   {o.customer_name} · {o.phone}{o.city ? ` · ${o.city}` : ''} · {o.delivery_name}

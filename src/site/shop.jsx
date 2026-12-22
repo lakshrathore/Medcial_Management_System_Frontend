@@ -219,6 +219,39 @@ export function CartPage() {
 }
 
 // ─── /checkout ──────────────────────────────────────────────────────────────
+// Delhivery PIN code check at checkout. Information only: the order can still be placed.
+function usePincodeCheck(pin, on) {
+  const [res, setRes] = useState(null);
+  useEffect(() => {
+    const p = String(pin || '').trim();
+    if (!on || !/^\d{6}$/.test(p)) { setRes(null); return undefined; }
+    let live = true;
+    setRes({ pin: p, loading: true });
+    const t = setTimeout(() => {
+      publicApi.get(`/delivery/pincode/${p}`)
+        .then(({ data }) => { if (live) setRes(data?.checked ? { ...data, pin: p } : null); })
+        .catch(() => { if (live) setRes(null); });
+    }, 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [pin, on]);
+  return res;
+}
+
+function PincodeNote({ res, payMethod }) {
+  if (!res) return null;
+  if (res.loading) return <p className="pin-note mut">Checking delivery to {res.pin}…</p>;
+  if (!res.serviceable) {
+    return <p className="pin-note bad">Our courier does not deliver to PIN {res.pin} yet. You can still place the order and we will contact you about delivery.</p>;
+  }
+  const place = [res.city, res.state].filter(Boolean).join(', ');
+  return (
+    <p className="pin-note good">
+      ✓ Delivery available{place ? ` to ${place}` : ''}.
+      {payMethod === 'cod' && !res.cod && <b> Cash on delivery is not available for this PIN code. Please choose another payment method.</b>}
+    </p>
+  );
+}
+
 export function CheckoutPage() {
   const cart = useCart();
   const { settings } = useSite();
@@ -235,6 +268,7 @@ export function CheckoutPage() {
   // first available payment method unless the customer chose one that is still offered
   const payOptions = q?.payment_methods || [];
   const chosenPay = payOptions.some((m) => m.id === payMethod) ? payMethod : payOptions[0]?.id || '';
+  const pinRes = usePincodeCheck(form.pincode, settings?.pincode_check === '1');
 
   // pick the first available option if none (or an unavailable one) is chosen
   useEffect(() => {
@@ -317,6 +351,7 @@ export function CheckoutPage() {
                   <label>City *<input value={form.city || ''} onChange={set('city')} required maxLength={120} autoComplete="address-level2" /></label>
                   <label>PIN code *<input value={form.pincode || ''} onChange={set('pincode')} required inputMode="numeric" maxLength={6} autoComplete="postal-code" /></label>
                   <label>State<input value={form.state || ''} onChange={set('state')} maxLength={120} autoComplete="address-level1" /></label>
+                  <div className="full"><PincodeNote res={pinRes} payMethod={chosenPay} /></div>
                 </>}
                 <label className="full">Note for us (optional)<textarea value={form.customer_note || ''} onChange={set('customer_note')} maxLength={1000} rows={2} /></label>
               </div>
@@ -589,6 +624,15 @@ export function OrderPage() {
                 <h3>Order status</h3>
                 <Track order={o} />
                 {o.tracking_info && <div className="msg ok" style={{ marginTop: 14 }}>{o.tracking_info}</div>}
+                {o.shipment && (
+                  <div className="ship-box">
+                    <div><span className="mut">Courier</span> <b>{o.shipment.courier || 'Delhivery'}</b></div>
+                    <div><span className="mut">Tracking no. (AWB)</span> <b>{o.shipment.awb}</b></div>
+                    {o.shipment.status && <div><span className="mut">Latest</span> {o.shipment.status}{o.shipment.location ? ` · ${o.shipment.location}` : ''}
+                      {o.shipment.status_at ? <span className="mut"> · {new Date(o.shipment.status_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span> : null}</div>}
+                    {o.shipment.track_url && <a className="btn line" href={o.shipment.track_url} target="_blank" rel="noopener noreferrer">Track on Delhivery ↗</a>}
+                  </div>
+                )}
               </div>
               <div className="card">
                 <h3>Delivery</h3>
