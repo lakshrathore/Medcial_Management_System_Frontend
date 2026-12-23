@@ -452,7 +452,7 @@
 .bv .mut { color: var(--mut); }
 .bv .small { font-size: .85rem; }
 .bv .lnk { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--g5); cursor: pointer; font-size: .88rem; }
-.bv a.lnk.center { display: block; text-align: center; }
+.bv a.lnk.center, .bv button.lnk.center { display: block; width: 100%; text-align: center; }
 .bv .sum { position: sticky; top: 110px; display: grid; gap: 14px; }
 .bv .sum h3 { margin: 0; }
 .bv .sum dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; }

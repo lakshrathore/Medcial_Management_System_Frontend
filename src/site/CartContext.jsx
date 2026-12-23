@@ -52,12 +52,12 @@ export function CartProvider({ children }) {
   const value = useMemo(() => ({
     // open when at least one payment method is on: Razorpay / COD (server env) or the UPI ID
     enabled: settings.shop_enabled === '1'
-      && (!!String(settings.upi_id || '').trim() || settings.pay_razorpay === '1' || settings.pay_cod === '1'),
+      && (settings.pay_upi === '1' || settings.pay_razorpay === '1' || settings.pay_cod === '1'),
     items, count: items.reduce((s, l) => s + l.qty, 0),
     coupon, setCoupon, deliveryId, setDeliveryId,
     add, setQty, remove, clear,
     payload: (extra = {}) => ({ items: items.map(({ pack_id, qty }) => ({ pack_id, qty })), coupon, delivery_method_id: deliveryId, ...extra }),
-  }), [settings.shop_enabled, settings.upi_id, settings.pay_razorpay, settings.pay_cod, items, coupon, deliveryId, add, setQty, remove, clear]);
+  }), [settings.shop_enabled, settings.pay_upi, settings.pay_razorpay, settings.pay_cod, items, coupon, deliveryId, add, setQty, remove, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

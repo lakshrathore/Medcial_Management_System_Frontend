@@ -262,6 +262,7 @@ export function CheckoutPage() {
   });
   const [state, setState] = useState({ busy: false, err: '' });
   const [payMethod, setPayMethod] = useState('');
+  const [step, setStep] = useState('details'); // details (delivery + address) → pay
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   useMeta('Checkout');
 
@@ -289,10 +290,25 @@ export function CheckoutPage() {
   const method = q?.delivery;
   const needsAddress = method ? method.needs_address : true;
 
+  const detailsError = () => {
+    if (String(form.customer_name || '').trim().length < 2) return 'Please enter your full name';
+    if (!PHONE_RE.test(cleanPhone(form.phone))) return 'Please enter a valid 10-digit mobile number';
+    if (needsAddress && String(form.address || '').trim().length < 5) return 'Please enter your full delivery address';
+    if (needsAddress && !String(form.city || '').trim()) return 'Please enter your city';
+    if (needsAddress && !/^\d{6}$/.test(String(form.pincode || '').trim())) return 'Please enter a valid 6-digit PIN code';
+    return '';
+  };
+
   const submit = async (e) => {
     e.preventDefault();
-    if (!PHONE_RE.test(cleanPhone(form.phone))) return setState({ busy: false, err: 'Please enter a valid 10-digit mobile number' });
-    if (needsAddress && !/^\d{6}$/.test(String(form.pincode || '').trim())) return setState({ busy: false, err: 'Please enter a valid 6-digit PIN code' });
+    const bad = detailsError();
+    if (bad) { setStep('details'); return setState({ busy: false, err: bad }); }
+    if (step === 'details') {
+      setState({ busy: false, err: '' });
+      setStep('pay');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return undefined;
+    }
     if (!chosenPay) return setState({ busy: false, err: 'Please choose a payment method' });
     setState({ busy: true, err: '' });
     try {
@@ -315,10 +331,24 @@ export function CheckoutPage() {
 
   return (
     <>
-      <PageHeader title="Checkout" subtitle="Choose delivery and payment, then place your order." />
+      <PageHeader title="Checkout" subtitle={step === 'details' ? 'Step 1 of 2: delivery and address' : 'Step 2 of 2: payment'} />
       <section className="s"><div className="w">
         <form className="shop2" onSubmit={submit}>
           <div className="stack">
+            {step === 'pay' ? (
+              <div className="card">
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ margin: 0 }}>Delivering to</h3>
+                  <button type="button" className="lnk" onClick={() => { setStep('details'); setState({ busy: false, err: '' }); }}>Change</button>
+                </div>
+                <p style={{ marginTop: 10 }}><b>{form.customer_name}</b> · {form.phone}{form.email ? ` · ${form.email}` : ''}</p>
+                {needsAddress
+                  ? <p className="mut">{form.address}, {form.city}{form.state ? `, ${form.state}` : ''} – {form.pincode}</p>
+                  : <p className="mut">{method?.name}</p>}
+                {needsAddress && <PincodeNote res={pinRes} payMethod={chosenPay} />}
+                <p className="mut small">Delivery: {method?.name}</p>
+              </div>
+            ) : <>
             <div className="card">
               <h3>1. Delivery option</h3>
               {!q ? <Loading /> : (
@@ -356,6 +386,7 @@ export function CheckoutPage() {
                 <label className="full">Note for us (optional)<textarea value={form.customer_note || ''} onChange={set('customer_note')} maxLength={1000} rows={2} /></label>
               </div>
             </div>
+            </>}
           </div>
           <div>
             {error && <div className="msg err">{error}</div>}
@@ -369,7 +400,7 @@ export function CheckoutPage() {
                 {q.coupon_error && <div className="msg err">Coupon: {q.coupon_error}</div>}
                 {q.delivery_error && <div className="msg err">{q.delivery_error}</div>}
                 {q.min_order_error && <div className="msg err">{q.min_order_error}</div>}
-                <div className="pay-pick">
+                {step === 'pay' && <div className="pay-pick">
                   <b>Payment</b>
                   <div className="opts">
                     {payOptions.map((m) => (
@@ -380,13 +411,16 @@ export function CheckoutPage() {
                     ))}
                     {!payOptions.length && <div className="msg err">No payment method is available right now. Please call us to order.</div>}
                   </div>
-                </div>
+                </div>}
                 {settings.checkout_note && <RichText text={settings.checkout_note} className="mut small" />}
                 {state.err && <div className="msg err">{state.err}</div>}
-                <button className="btn dark wide" disabled={state.busy || !chosenPay || !q.delivery || q.errors.length > 0 || !!q.min_order_error || !!q.coupon_error}>
-                  {state.busy ? 'Placing order…' : chosenPay === 'razorpay' ? `Continue to pay · ${rupees(q.total)}` : `Place order · ${rupees(q.total)}`}
+                <button className="btn dark wide" disabled={state.busy || (step === 'pay' && !chosenPay) || !q.delivery || q.errors.length > 0 || !!q.min_order_error || !!q.coupon_error}>
+                  {state.busy ? 'Placing order…' : step === 'details' ? 'Continue to payment →'
+                    : chosenPay === 'razorpay' ? `Pay ${rupees(q.total)}` : `Place order · ${rupees(q.total)}`}
                 </button>
-                <Link className="lnk center" to="/cart">← Back to cart</Link>
+                {step === 'pay'
+                  ? <button type="button" className="lnk center" onClick={() => { setStep('details'); setState({ busy: false, err: '' }); }}>← Back to address</button>
+                  : <Link className="lnk center" to="/cart">← Back to cart</Link>}
               </Summary>
             )}
           </div>
