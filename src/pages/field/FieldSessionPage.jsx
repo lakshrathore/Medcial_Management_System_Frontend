@@ -4,7 +4,7 @@ import api from '../../utils/api';
 import toast from 'react-hot-toast';
 
 export default function FieldSessionPage() {
-  const { hasActiveSession, setHasActiveSession, sessionId, setSessionId, startLocationTracking } = useOutletContext();
+  const { hasActiveSession, setHasActiveSession, sessionId, setSessionId, startLocationTracking, stopLocationTracking } = useOutletContext();
   const [sessionDetail, setSessionDetail] = useState(null);
   const [visits, setVisits] = useState([]);
   const [gettingLocation, setGettingLocation] = useState(false);
@@ -84,6 +84,7 @@ export default function FieldSessionPage() {
     try {
       const loc = await getCurrentLocation().catch(() => ({}));
       await api.post('/field/session/end', { ...loc, notes: '' });
+      stopLocationTracking?.();
       setHasActiveSession(false);
       setSessionId(null);
       setSessionDetail(null);

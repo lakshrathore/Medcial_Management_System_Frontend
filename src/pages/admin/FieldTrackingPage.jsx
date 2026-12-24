@@ -21,6 +21,51 @@ function loadCSS(href) {
   document.head.appendChild(l);
 }
 
+// Street map + satellite, with a switch in the corner
+function addBaseLayers(L, map) {
+  const streets = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '© OpenStreetMap contributors',
+  });
+  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: 'Imagery © Esri',
+  });
+  const labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: '© Esri',
+  });
+  streets.addTo(map);
+  L.control.layers({ Streets: streets, Satellite: L.layerGroup([satellite, labels]) }, {}, { position: 'topright' }).addTo(map);
+  L.control.scale({ imperial: false }).addTo(map);
+}
+
+/** Draws a session's route along the streets (from /field/sessions/:id/route) into a layer group. */
+function drawRoute(L, group, route, { showPoints }) {
+  group.clearLayers();
+  if (route?.line?.length > 1) {
+    L.polyline(route.line, { color: '#ffffff', weight: 8, opacity: 0.9 }).addTo(group); // outline
+    L.polyline(route.line, { color: route.snapped === 'raw' ? '#f59e0b' : '#2563eb', weight: 5, opacity: 0.95 }).addTo(group);
+  }
+  if (showPoints) {
+    (route?.points || []).forEach(([lat, lng, acc]) => {
+      L.circleMarker([lat, lng], { radius: 3, color: '#0f172a', weight: 1, fillColor: '#38bdf8', fillOpacity: 0.9 })
+        .bindTooltip(acc ? `GPS ±${Math.round(acc)} m` : 'GPS point').addTo(group);
+    });
+  }
+}
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function RouteInfo({ route }) {
+  if (!route) return null;
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2 text-slate-400">
+      <span>🛣 Road distance <b className="text-white">{route.road_km} km</b></span>
+      <span>📍 {route.used_points} GPS points used{route.dropped_points > 0 ? ` (${route.dropped_points} rough / repeated skipped)` : ''}</span>
+      {route.snapped === 'matched' && <span className="text-emerald-400">✓ Snapped to streets</span>}
+      {route.snapped === 'partial' && <span className="text-amber-400">Partly snapped to streets</span>}
+      {route.snapped === 'raw' && route.used_points > 1 && <span className="text-amber-400">Straight lines (street matching not available)</span>}
+    </div>
+  );
+}
+
 const OUTCOME_COLORS = {
   interested: '#22c55e', not_interested: '#ef4444', follow_up: '#f59e0b',
   sample_given: '#3b82f6', order_placed: '#8b5cf6', not_available: '#6b7280',
@@ -41,6 +86,8 @@ export default function FieldTrackingPage() {
   const leafletMapRef = useRef(null);
   const markersRef = useRef([]);
   const polylineRef = useRef(null);
+  const [route, setRoute] = useState(null);
+  const [showPoints, setShowPoints] = useState(false);
 
   useEffect(() => {
     loadCSS(LEAFLET_CSS);
@@ -76,7 +123,9 @@ export default function FieldTrackingPage() {
     try {
       const r = await api.get(`/field/sessions/${session.id}`);
       setSessionDetail(r.data);
+      setRoute(null);
       setTimeout(() => plotOnMap(r.data), 300);
+      api.get(`/field/sessions/${session.id}/route`).then((x) => setRoute(x.data)).catch(() => setRoute(null));
     } catch { toast.error('Detail load failed'); }
   };
 
@@ -84,9 +133,8 @@ export default function FieldTrackingPage() {
     if (!window.L || !mapRef.current) return;
     const L = window.L;
     leafletMapRef.current = L.map(mapRef.current, { zoomControl: true }).setView([26.9124, 75.7873], 12);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap contributors'
-    }).addTo(leafletMapRef.current);
+    addBaseLayers(L, leafletMapRef.current);
+    polylineRef.current = L.layerGroup().addTo(leafletMapRef.current);
   };
 
   const plotOnMap = useCallback((detail) => {
@@ -97,16 +145,13 @@ export default function FieldTrackingPage() {
     // clear old markers
     markersRef.current.forEach(m => m.remove());
     markersRef.current = [];
-    if (polylineRef.current) { polylineRef.current.remove(); polylineRef.current = null; }
+    polylineRef.current?.clearLayers(); // the street route is drawn when /route answers
 
     const points = [];
-
-    // Route path from pings
-    if (detail.pings?.length > 0) {
-      const latlngs = detail.pings.map(p => [parseFloat(p.latitude), parseFloat(p.longitude)]);
-      polylineRef.current = L.polyline(latlngs, { color: '#3b82f6', weight: 3, opacity: 0.7 }).addTo(map);
-      points.push(...latlngs);
-    }
+    (detail.pings || []).forEach((p) => {
+      const ll = [parseFloat(p.latitude), parseFloat(p.longitude)];
+      if (!Number.isNaN(ll[0]) && !Number.isNaN(ll[1]) && !(p.accuracy > 100)) points.push(ll);
+    });
 
     // Start marker
     if (detail.start_location_lat) {
@@ -131,9 +176,9 @@ export default function FieldTrackingPage() {
       const lng = parseFloat(v.arrival_lng);
       const popup = `
         <div style="min-width:160px">
-          <b>${v.doctor_name}</b><br>
-          <span style="color:#94a3b8;font-size:12px">${v.clinic_name || ''}</span><br>
-          <span style="color:#94a3b8;font-size:12px">Area: ${v.area_name || '-'}</span><br>
+          <b>${esc(v.doctor_name)}</b><br>
+          <span style="color:#94a3b8;font-size:12px">${esc(v.clinic_name || '')}</span><br>
+          <span style="color:#94a3b8;font-size:12px">Area: ${esc(v.area_name || '-')}</span><br>
           <span style="color:${color};font-size:12px;font-weight:600">${v.outcome?.replace('_', ' ').toUpperCase()}</span><br>
           ${v.duration_minutes ? `<span style="font-size:12px">Time: ${v.duration_minutes} min</span><br>` : ''}
           ${v.distance_from_prev_km ? `<span style="font-size:12px">Distance: ${v.distance_from_prev_km} km</span>` : ''}
@@ -156,6 +201,12 @@ export default function FieldTrackingPage() {
 
     if (points.length > 0) map.fitBounds(points, { padding: [30, 30] });
   }, []);
+
+  useEffect(() => {
+    if (!window.L || !polylineRef.current) return;
+    drawRoute(window.L, polylineRef.current, route, { showPoints });
+    if (route?.line?.length > 1 && leafletMapRef.current) leafletMapRef.current.fitBounds(route.line, { padding: [30, 30] });
+  }, [route, showPoints]);
 
   const fmtDuration = (min) => {
     if (!min) return '—';
@@ -241,9 +292,17 @@ export default function FieldTrackingPage() {
           {/* Right - Map + Detail */}
           <div className="flex-1 min-w-0">
             {/* Map */}
-            <div ref={mapRef} className="w-full rounded-xl overflow-hidden border border-slate-700" style={{ height: '400px', background: '#1e293b' }}>
+            <div ref={mapRef} className="w-full rounded-xl overflow-hidden border border-slate-700" style={{ height: '520px', background: '#1e293b' }}>
               {!mapReady && <div className="flex items-center justify-center h-full text-slate-400 text-sm">Map load ho raha hai...</div>}
             </div>
+            {sessionDetail && (
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                {route ? <RouteInfo route={route} /> : <span className="text-xs mt-2 text-slate-500">Route along the streets load ho raha hai…</span>}
+                <label className="text-xs mt-2 text-slate-400 flex items-center gap-1.5 cursor-pointer">
+                  <input type="checkbox" checked={showPoints} onChange={(e) => setShowPoints(e.target.checked)} /> Show GPS points
+                </label>
+              </div>
+            )}
 
             {/* Session Detail */}
             {sessionDetail && (
@@ -295,17 +354,81 @@ export default function FieldTrackingPage() {
       )}
 
       {tab === 'live' && (
-        <LiveTrackingTab workers={workers} mapReady={mapReady} />
+        <LiveTrackingTab mapReady={mapReady} />
       )}
     </div>
   );
 }
 
-function LiveTrackingTab({ workers, mapReady }) {
+function LiveTrackingTab({ mapReady }) {
   const [liveData, setLiveData] = useState([]);
+  const [selected, setSelected] = useState(null); // session_id whose route is shown
+  const [route, setRoute] = useState(null);
   const mapRef = useRef(null);
   const leafletMapRef = useRef(null);
   const markersRef = useRef({});
+  const routeLayerRef = useRef(null);
+  const selectedRef = useRef(null);
+  const fittedRef = useRef(false);
+
+  const loadRoute = useCallback(async (sid, fit) => {
+    try {
+      const r = await api.get(`/field/sessions/${sid}/route`);
+      if (selectedRef.current !== sid) return;
+      setRoute(r.data);
+      if (window.L && routeLayerRef.current) {
+        drawRoute(window.L, routeLayerRef.current, r.data, { showPoints: false });
+        if (fit && r.data.line?.length > 1) leafletMapRef.current.fitBounds(r.data.line, { padding: [40, 40] });
+      }
+    } catch { /* keep the old route */ }
+  }, []);
+
+  const updateMapMarkers = useCallback((data) => {
+    if (!window.L || !leafletMapRef.current) return;
+    const L = window.L;
+    const map = leafletMapRef.current;
+    const seen = new Set();
+    data.forEach((w) => {
+      const lat = parseFloat(w.latitude);
+      const lng = parseFloat(w.longitude);
+      if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+      seen.add(String(w.worker_id));
+      const acc = Number(w.accuracy) || 0;
+      const popup = `<b>${esc(w.worker_name)}</b><br>Last update: ${new Date(w.recorded_at).toLocaleTimeString('en-IN')}${acc ? `<br>GPS ±${Math.round(acc)} m` : ''}`;
+      const cur = markersRef.current[w.worker_id];
+      if (cur) {
+        cur.marker.setLatLng([lat, lng]).setPopupContent(popup);
+        cur.circle.setLatLng([lat, lng]).setRadius(Math.min(acc, 500));
+      } else {
+        const icon = L.divIcon({
+          html: `<div style="background:#16a34a;color:white;padding:4px 8px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.4);border:2px solid white">● ${esc(w.worker_name)}</div>`,
+          className: '', iconAnchor: [12, 14],
+        });
+        const marker = L.marker([lat, lng], { icon }).addTo(map).bindPopup(popup);
+        marker.on('click', () => { selectedRef.current = w.session_id; setSelected(w.session_id); loadRoute(w.session_id, true); });
+        const circle = L.circle([lat, lng], { radius: Math.min(acc, 500), color: '#16a34a', weight: 1, fillOpacity: 0.08 }).addTo(map);
+        markersRef.current[w.worker_id] = { marker, circle };
+      }
+    });
+    // remove workers who ended their session
+    Object.keys(markersRef.current).forEach((k) => {
+      if (!seen.has(k)) { markersRef.current[k].marker.remove(); markersRef.current[k].circle.remove(); delete markersRef.current[k]; }
+    });
+    if (!fittedRef.current && data.length) {
+      fittedRef.current = true;
+      const pts = data.map((w) => [parseFloat(w.latitude), parseFloat(w.longitude)]).filter((p) => !Number.isNaN(p[0]));
+      if (pts.length === 1) map.setView(pts[0], 15); else if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40] });
+    }
+  }, [loadRoute]);
+
+  const loadLive = useCallback(async () => {
+    try {
+      const r = await api.get('/field/location/live');
+      setLiveData(r.data);
+      updateMapMarkers(r.data);
+      if (selectedRef.current) loadRoute(selectedRef.current, false);
+    } catch { /* try again on the next refresh */ }
+  }, [updateMapMarkers, loadRoute]);
 
   useEffect(() => {
     loadCSS(LEAFLET_CSS);
@@ -313,66 +436,57 @@ function LiveTrackingTab({ workers, mapReady }) {
       if (mapRef.current && !leafletMapRef.current) {
         const L = window.L;
         leafletMapRef.current = L.map(mapRef.current).setView([26.9124, 75.7873], 11);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '© OpenStreetMap'
-        }).addTo(leafletMapRef.current);
+        addBaseLayers(L, leafletMapRef.current);
+        routeLayerRef.current = L.layerGroup().addTo(leafletMapRef.current);
       }
+      loadLive();
     });
-    loadLive();
     const interval = setInterval(loadLive, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [loadLive]);
 
-  const loadLive = async () => {
-    try {
-      const r = await api.get('/field/location/live');
-      setLiveData(r.data);
-      updateMapMarkers(r.data);
-    } catch {}
-  };
-
-  const updateMapMarkers = (data) => {
-    if (!window.L || !leafletMapRef.current) return;
-    const L = window.L;
-    const map = leafletMapRef.current;
-    data.forEach(w => {
-      const lat = parseFloat(w.latitude), lng = parseFloat(w.longitude);
-      if (isNaN(lat) || isNaN(lng)) return;
-      const icon = L.divIcon({
-        html: `<div style="background:#22c55e;color:white;padding:4px 8px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.4);border:2px solid white">🟢 ${w.worker_name}</div>`,
-        className: '', iconAnchor: [40, 15]
-      });
-      if (markersRef.current[w.worker_id]) {
-        markersRef.current[w.worker_id].setLatLng([lat, lng]);
-      } else {
-        markersRef.current[w.worker_id] = L.marker([lat, lng], { icon }).addTo(map)
-          .bindPopup(`<b>${w.worker_name}</b><br>Last update: ${new Date(w.recorded_at).toLocaleTimeString('en-IN')}`);
-      }
-    });
+  const pick = (w) => {
+    if (selectedRef.current === w.session_id) {
+      selectedRef.current = null; setSelected(null); setRoute(null); routeLayerRef.current?.clearLayers();
+      return;
+    }
+    selectedRef.current = w.session_id; setSelected(w.session_id); setRoute(null);
+    routeLayerRef.current?.clearLayers();
+    loadRoute(w.session_id, true);
   };
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex items-center gap-2 mb-4 flex-wrap">
         <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
         <span className="text-green-400 text-sm font-medium">{liveData.length} worker(s) currently in field</span>
-        <span className="text-slate-500 text-xs">(auto-refresh: 30s)</span>
+        <span className="text-slate-500 text-xs">(auto-refresh: 30s · click a worker to see today's route)</span>
       </div>
-      <div ref={mapRef} className="w-full rounded-xl overflow-hidden border border-slate-700 mb-4" style={{ height: '500px', background: '#1e293b' }}>
+      <div ref={mapRef} className="w-full rounded-xl overflow-hidden border border-slate-700" style={{ height: '560px', background: '#1e293b' }}>
         {!mapReady && <div className="flex items-center justify-center h-full text-slate-400">Map load ho raha hai...</div>}
       </div>
+      <div className="mb-4">{selected && (route ? <RouteInfo route={route} /> : <span className="text-xs text-slate-500">Route load ho raha hai…</span>)}</div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {liveData.length === 0 && <p className="text-slate-400 text-sm col-span-3 text-center py-4">Abhi koi field worker active nahi hai</p>}
-        {liveData.map(w => (
-          <div key={w.worker_id} className="bg-slate-800 border border-slate-700 rounded-xl p-3">
-            <div className="flex items-center gap-2 mb-1">
-              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-              <span className="text-white font-medium text-sm">{w.worker_name}</span>
-            </div>
-            <div className="text-slate-400 text-xs">Last ping: {new Date(w.recorded_at).toLocaleTimeString('en-IN')}</div>
-            <div className="text-slate-500 text-xs">{parseFloat(w.latitude).toFixed(5)}, {parseFloat(w.longitude).toFixed(5)}</div>
-          </div>
-        ))}
+        {liveData.map((w) => {
+          const mins = Math.round((Date.now() - new Date(w.recorded_at).getTime()) / 60000);
+          return (
+            <button type="button" key={w.worker_id} onClick={() => pick(w)}
+              className={`text-left bg-slate-800 border rounded-xl p-3 transition ${selected === w.session_id ? 'border-blue-500' : 'border-slate-700 hover:border-slate-500'}`}>
+              <div className="flex items-center gap-2 mb-1">
+                <div className={`w-2 h-2 rounded-full ${mins > 10 ? 'bg-amber-500' : 'bg-green-500 animate-pulse'}`} />
+                <span className="text-white font-medium text-sm">{w.worker_name}</span>
+                <span className="ml-auto text-xs text-blue-400">{selected === w.session_id ? 'Hide route' : 'Show route'}</span>
+              </div>
+              <div className="text-slate-400 text-xs">
+                Last ping: {new Date(w.recorded_at).toLocaleTimeString('en-IN')}{mins > 10 ? ` · ${mins} min ago (phone may be locked / offline)` : ''}
+              </div>
+              <div className="text-slate-500 text-xs">
+                {parseFloat(w.latitude).toFixed(5)}, {parseFloat(w.longitude).toFixed(5)}{Number(w.accuracy) ? ` · ±${Math.round(Number(w.accuracy))} m` : ''}
+              </div>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
