@@ -199,13 +199,13 @@ export default function FieldTrackingPage() {
       markersRef.current.push(m);
     }
 
-    if (points.length > 0) map.fitBounds(points, { padding: [30, 30] });
+    if (points.length > 0) map.fitBounds(points, { padding: [30, 30], maxZoom: 16 });
   }, []);
 
   useEffect(() => {
     if (!window.L || !polylineRef.current) return;
     drawRoute(window.L, polylineRef.current, route, { showPoints });
-    if (route?.line?.length > 1 && leafletMapRef.current) leafletMapRef.current.fitBounds(route.line, { padding: [30, 30] });
+    if (route?.line?.length > 1 && leafletMapRef.current) leafletMapRef.current.fitBounds(route.line, { padding: [30, 30], maxZoom: 17 });
   }, [route, showPoints]);
 
   const fmtDuration = (min) => {
@@ -378,7 +378,7 @@ function LiveTrackingTab({ mapReady }) {
       setRoute(r.data);
       if (window.L && routeLayerRef.current) {
         drawRoute(window.L, routeLayerRef.current, r.data, { showPoints: false });
-        if (fit && r.data.line?.length > 1) leafletMapRef.current.fitBounds(r.data.line, { padding: [40, 40] });
+        if (fit && r.data.line?.length > 1) leafletMapRef.current.fitBounds(r.data.line, { padding: [40, 40], maxZoom: 17 });
       }
     } catch { /* keep the old route */ }
   }, []);
@@ -417,7 +417,7 @@ function LiveTrackingTab({ mapReady }) {
     if (!fittedRef.current && data.length) {
       fittedRef.current = true;
       const pts = data.map((w) => [parseFloat(w.latitude), parseFloat(w.longitude)]).filter((p) => !Number.isNaN(p[0]));
-      if (pts.length === 1) map.setView(pts[0], 15); else if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40] });
+      if (pts.length === 1) map.setView(pts[0], 15); else if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
     }
   }, [loadRoute]);
 
