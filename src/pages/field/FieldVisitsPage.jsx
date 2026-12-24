@@ -3,6 +3,39 @@ import { useOutletContext } from 'react-router-dom';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 
+// Samples from the MR's own stock: rows of { drug_id, qty }
+function SamplePicker({ stock, rows, setRows }) {
+  const items = stock?.items || [];
+  const leftOf = (id) => items.find((i) => String(i.drug_id) === String(id))?.remaining ?? 0;
+  const set = (i, k, v) => setRows((list) => list.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  if (!items.some((i) => i.remaining > 0) && !rows.length) {
+    return <p className="text-slate-500 text-xs">Aapke paas koi sample stock nahi hai. Admin se samples lein.</p>;
+  }
+  return (
+    <div className="space-y-2">
+      {rows.map((r, i) => {
+        const over = r.drug_id && Number(r.qty) > leftOf(r.drug_id) + (r.prev || 0);
+        return (
+          <div key={i} className="flex gap-2 items-center">
+            <select value={r.drug_id} onChange={(e) => set(i, 'drug_id', e.target.value)}
+              className="flex-1 min-w-0 bg-slate-700 border border-slate-600 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500">
+              <option value="">Sample chunein…</option>
+              {items.filter((it) => it.remaining > 0 || String(it.drug_id) === String(r.drug_id)).map((it) => (
+                <option key={it.drug_id} value={it.drug_id}>{it.name} ({it.remaining + (String(it.drug_id) === String(r.drug_id) ? (r.prev || 0) : 0)} bache)</option>
+              ))}
+            </select>
+            <input type="number" inputMode="numeric" min="1" value={r.qty} placeholder="Qty" onChange={(e) => set(i, 'qty', e.target.value)}
+              className={`w-20 bg-slate-700 border rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none ${over ? 'border-red-500' : 'border-slate-600 focus:border-blue-500'}`} />
+            <button type="button" onClick={() => setRows((list) => list.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-400 px-1" aria-label="Remove">✕</button>
+          </div>
+        );
+      })}
+      <button type="button" onClick={() => setRows((list) => [...list, { drug_id: '', qty: '' }])} className="text-blue-400 text-sm">+ Sample jodein</button>
+    </div>
+  );
+}
+const sampleRows = (rows) => rows.filter((r) => r.drug_id && Number(r.qty) > 0).map((r) => ({ drug_id: Number(r.drug_id), qty: Number(r.qty) }));
+
 const OUTCOME_OPTIONS = [
   { value: 'sample_given', label: '🧪 Sample Diya', color: '#3b82f6' },
   { value: 'interested', label: '✅ Interested', color: '#22c55e' },
@@ -24,6 +57,10 @@ export default function FieldVisitsPage() {
   const [arrivalTimer, setArrivalTimer] = useState('');
   const timerRef = useRef(null);
   const today = new Date().toISOString().split('T')[0];
+  const [myStock, setMyStock] = useState(null);
+  const [sampleList, setSampleList] = useState([]); // rows for a new visit
+  const [editSamples, setEditSamples] = useState(null); // { visit, rows } while changing samples of a visit
+  const [showStock, setShowStock] = useState(false);
 
   const [form, setForm] = useState({
     doctor_id: '', visit_plan_id: '',
@@ -53,6 +90,7 @@ export default function FieldVisitsPage() {
       ]);
       setVisits(v.data); setPlans(p.data); setDoctors(d.data);
     } catch {}
+    api.get('/sample-stock/my').then((r) => setMyStock(r.data)).catch(() => setMyStock(null));
     setLoading(false);
   };
 
@@ -109,6 +147,7 @@ export default function FieldVisitsPage() {
       travel_time_minutes: travelMin > 0 ? travelMin : '',
       samples_given: plan?.sample_products || '',
     }));
+    setSampleList([{ drug_id: '', qty: '' }]);
     setGettingLocation(false);
     setShowModal(true);
   };
@@ -116,9 +155,11 @@ export default function FieldVisitsPage() {
   const handleRecordArrival = async () => {
     if (!form.doctor_id) return toast.error('Doctor select karo');
     try {
+      const picked = sampleRows(sampleList);
       const r = await api.post('/field/visits', {
         session_id: sessionId,
         ...form,
+        ...(picked.length ? { samples: picked } : {}),
       });
       const newVisit = { id: r.data.id, doctor_id: form.doctor_id, arrival_time: new Date().toISOString(), arrival_lat: form.arrival_lat, arrival_lng: form.arrival_lng, outcome: form.outcome };
       const doc = doctors.find(d => String(d.id) === String(form.doctor_id));
@@ -140,6 +181,25 @@ export default function FieldVisitsPage() {
     } catch (err) { toast.error('Error'); }
   };
 
+  // Change the samples of a visit (during or after it)
+  const openEditSamples = (visit) => {
+    const full = visits.find((v) => v.id === visit.id) || visit;
+    const rows = (full.samples || []).map((x) => ({ drug_id: String(x.drug_id), qty: String(x.qty), prev: x.qty }));
+    setEditSamples({ visit: full, rows: rows.length ? rows : [{ drug_id: '', qty: '' }] });
+  };
+  const saveEditSamples = async () => {
+    try {
+      await api.put(`/field/visits/${editSamples.visit.id}`, { samples: sampleRows(editSamples.rows) });
+      toast.success('Samples save ho gaye');
+      if (activeVisit && activeVisit.id === editSamples.visit.id) {
+        const names = sampleRows(editSamples.rows).map((x) => `${myStock?.items.find((i) => i.drug_id === x.drug_id)?.name || 'Sample'} × ${x.qty}`).join(', ');
+        setActiveVisit((v) => ({ ...v, samples_given: names }));
+      }
+      setEditSamples(null);
+      loadData();
+    } catch (err) { toast.error(err.response?.data?.message || 'Error'); }
+  };
+
   // Prefill from plan
   const handlePlanSelect = (planId) => {
     const plan = plans.find(p => String(p.id) === String(planId));
@@ -159,6 +219,26 @@ export default function FieldVisitsPage() {
     <div className="p-4 max-w-lg mx-auto">
       <h1 className="text-xl font-bold text-white mb-4">Doctor Visits</h1>
 
+      {/* My sample stock */}
+      {myStock && (myStock.assigned > 0 || myStock.items?.length > 0) && (
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-3 mb-4">
+          <button className="w-full flex items-center justify-between text-left" onClick={() => setShowStock((x) => !x)}>
+            <span className="text-white text-sm font-medium">🧪 Mere Samples</span>
+            <span className="text-xs text-slate-400">Mile <b className="text-white">{myStock.assigned}</b> · Diye <b className="text-purple-300">{myStock.distributed}</b> · Bache <b className="text-emerald-300">{myStock.remaining}</b> {showStock ? '▲' : '▼'}</span>
+          </button>
+          {showStock && (
+            <div className="mt-2 space-y-1">
+              {myStock.items.map((i) => (
+                <div key={i.drug_id} className="flex justify-between text-xs">
+                  <span className="text-slate-300">{i.name}</span>
+                  <span className={i.remaining > 0 ? 'text-emerald-300 font-semibold' : 'text-slate-500'}>{i.remaining} bache</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Active Visit Timer */}
       {activeVisit && (
         <div className="bg-blue-900/30 border border-blue-700/50 rounded-2xl p-4 mb-4">
@@ -173,6 +253,10 @@ export default function FieldVisitsPage() {
               <div className="text-slate-400 text-xs">Time spent</div>
             </div>
           </div>
+          <button onClick={() => openEditSamples(activeVisit)}
+            className="w-full bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition mt-2">
+            🧪 Samples diye{activeVisit.samples_given ? `: ${activeVisit.samples_given}` : ''}
+          </button>
           <button onClick={handleDepart}
             className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition mt-2">
             <span className="text-xl">🚶</span> Nikal Raha Hoon
@@ -235,6 +319,9 @@ export default function FieldVisitsPage() {
                         {v.travel_time_minutes > 0 && <span>🚗 {v.travel_time_minutes} min travel</span>}
                       </div>
                       {v.samples_given && <div className="text-blue-400 text-xs mt-1">🧪 {v.samples_given}</div>}
+                      {v.arrival_time && String(v.arrival_time).slice(0, 10) === today && (
+                        <button onClick={() => openEditSamples(v)} className="text-xs text-slate-400 hover:text-blue-300 mt-1">✎ Samples badlein</button>
+                      )}
                       {v.doctor_feedback && <div className="text-slate-300 text-xs italic mt-0.5">"{v.doctor_feedback}"</div>}
                     </div>
                   </div>
@@ -289,13 +376,13 @@ export default function FieldVisitsPage() {
                 </div>
               )}
 
-              {/* Samples */}
+              {/* Samples (from the MR's stock; stock goes down automatically) */}
               <div>
                 <label className="text-slate-300 text-sm font-medium block mb-1.5">Samples Diye</label>
-                <input type="text" value={form.samples_given} onChange={e => setForm(p => ({ ...p, samples_given: e.target.value }))}
-                  placeholder="e.g. Surgical Kit, Implant Sample"
-                  className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500"
-                />
+                <SamplePicker stock={myStock} rows={sampleList} setRows={setSampleList} />
+                {form.samples_given && !sampleRows(sampleList).length && (
+                  <p className="text-slate-500 text-xs mt-1">Plan mein: {form.samples_given}</p>
+                )}
               </div>
 
               {/* Outcome */}
@@ -334,6 +421,29 @@ export default function FieldVisitsPage() {
               <button onClick={handleRecordArrival} className="flex-1 bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl text-sm font-semibold transition">
                 ✅ Pahunch Gaya - Timer Start
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Change samples of a visit */}
+      {editSamples && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60">
+          <div className="bg-slate-800 border border-slate-700 rounded-t-3xl sm:rounded-2xl w-full max-w-lg">
+            <div className="p-4 border-b border-slate-700 flex items-center justify-between">
+              <div>
+                <h2 className="text-white font-semibold">🧪 Samples diye</h2>
+                <div className="text-slate-400 text-xs">{editSamples.visit.doctor_name}</div>
+              </div>
+              <button onClick={() => setEditSamples(null)} className="text-slate-400 hover:text-white">✕</button>
+            </div>
+            <div className="p-4">
+              <SamplePicker stock={myStock} rows={editSamples.rows} setRows={(fn) => setEditSamples((e) => ({ ...e, rows: typeof fn === 'function' ? fn(e.rows) : fn }))} />
+              <p className="text-slate-500 text-xs mt-2">Save karne par aapka sample stock apne aap update ho jayega.</p>
+            </div>
+            <div className="p-4 border-t border-slate-700 flex gap-3">
+              <button onClick={() => setEditSamples(null)} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-3 rounded-xl text-sm transition">Cancel</button>
+              <button onClick={saveEditSamples} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl text-sm font-semibold transition">Save</button>
             </div>
           </div>
         </div>

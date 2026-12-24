@@ -12,6 +12,7 @@ const navItems = [
   { path: '/admin/doctors', label: 'Doctors', icon: '👨‍⚕️' },
   { path: '/admin/areas', label: 'Areas', icon: '🗺️' },
   { path: '/admin/drugs', label: 'Drugs', icon: '💊' },
+  { path: '/admin/sample-stock', label: 'Sample Stock', icon: '🧪' },
   { path: '/admin/stockists', label: 'Stockists', icon: '🏪' },
   { path: '/admin/visit-plans', label: 'Visit Plans', icon: '📋' },
   { path: '/admin/field-tracking', label: 'Live Tracking', icon: '📍' },

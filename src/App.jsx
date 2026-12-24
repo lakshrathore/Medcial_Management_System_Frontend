@@ -12,6 +12,7 @@ import WorkersPage from './pages/admin/WorkersPage';
 import DepartmentsPage from './pages/admin/DepartmentsPage';
 import DoctorsPage from './pages/admin/DoctorsPage';
 import DrugsPage from './pages/admin/DrugsPage';
+import SampleStockPage from './pages/admin/SampleStockPage';
 import StockistsPage from './pages/admin/StockistsPage';
 import ImportDataPage from './pages/admin/import/ImportDataPage';
 import AreasPage from './pages/admin/AreasPage';
@@ -91,6 +92,7 @@ function AppRoutes() {
         <Route path="doctors" element={<DoctorsPage />} />
         <Route path="areas" element={<AreasPage />} />
         <Route path="drugs" element={<DrugsPage />} />
+        <Route path="sample-stock" element={<SampleStockPage />} />
         <Route path="stockists" element={<StockistsPage />} />
         <Route path="import" element={<ImportDataPage />} />
         <Route path="visit-plans" element={<VisitPlansPage />} />
