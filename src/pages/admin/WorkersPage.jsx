@@ -142,13 +142,11 @@ export default function WorkersPage() {
                 </div>
                 <div className="flex gap-1">
                   <button onClick={() => openEdit(w)} className="p-1.5 text-slate-400 hover:text-blue-400 hover:bg-slate-700 rounded-lg text-sm transition">✏️</button>
-                  <button onClick={() => handleToggleActive(w)} className={`p-1.5 hover:bg-slate-700 rounded-lg text-sm transition ${w.is_active ? 'text-slate-400 hover:text-red-400' : 'text-green-400'}`}>
+                  <button onClick={() => handleToggleActive(w)} title={w.is_active ? 'Deactivate (stop login, keep history)' : 'Activate again'} className={`p-1.5 hover:bg-slate-700 rounded-lg text-sm transition ${w.is_active ? 'text-slate-400 hover:text-red-400' : 'text-green-400'}`}>
                     {w.is_active ? '🚫' : '✅'}
                   </button>
-                  {!w.is_active && (
-                    <button onClick={() => openDelete(w)} title="Delete permanently" aria-label="Delete permanently"
-                      className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-700 rounded-lg text-sm transition">🗑️</button>
-                  )}
+                  <button onClick={() => openDelete(w)} title="Delete permanently" aria-label="Delete permanently"
+                    className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-700 rounded-lg text-sm transition">🗑️</button>
                 </div>
               </div>
               <h3 className="text-white font-semibold">{w.name}</h3>

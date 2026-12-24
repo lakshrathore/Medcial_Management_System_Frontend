@@ -15,6 +15,7 @@ const EXTRA_FIELDS = [
 export default function DoctorsPage() {
   const [doctors, setDoctors] = useState([]);
   const [areas, setAreas] = useState([]);
+  const [salesmen, setSalesmen] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -25,11 +26,12 @@ export default function DoctorsPage() {
   const load = async () => {
     setLoading(true);
     try {
-      const [d, a] = await Promise.all([
+      const [d, a, w] = await Promise.all([
         api.get('/doctors', { params: { search, area_id: filterArea } }),
         api.get('/areas'),
+        api.get('/workers', { params: { role: 'field_worker' } }).catch(() => ({ data: [] })),
       ]);
-      setDoctors(d.data); setAreas(a.data);
+      setDoctors(d.data); setAreas(a.data); setSalesmen(w.data.filter((x) => x.is_active));
     } catch { toast.error('Load failed'); }
     setLoading(false);
   };
@@ -188,10 +190,16 @@ export default function DoctorsPage() {
                   <div key={f.key}>
                     <label className="text-slate-300 text-sm font-medium block mb-1.5">{f.label}</label>
                     <input type="text" value={form[f.key]} onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
+                      list={f.key === 'assigned_to' ? 'salesman-names' : undefined}
+                      placeholder={f.key === 'assigned_to' ? 'Salesman (MR) name' : undefined}
                       className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500" />
                   </div>
                 ))}
+                <datalist id="salesman-names">
+                  {salesmen.map((w) => <option key={w.id} value={w.name}>{w.code || w.username}</option>)}
+                </datalist>
               </div>
+              <p className="text-slate-500 text-xs">Only the salesman in “Assigned To” (and the person they report to) sees this doctor in the field app. Leave it empty to show the doctor to the salesmen of its area.</p>
               <div>
                 <label className="text-slate-300 text-sm font-medium block mb-1.5">Address</label>
                 <textarea rows={2} value={form.address} onChange={e => setForm(p => ({ ...p, address: e.target.value }))}
