@@ -204,7 +204,7 @@ export default function WorkersPage() {
             </div>
             <div className="p-5 border-t border-slate-700 flex gap-3">
               <button onClick={() => setDeleting(null)} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl text-sm transition">Cancel</button>
-              <button onClick={handleDelete} disabled={busy || confirmText.trim().toLowerCase() !== String(deleting.worker.username).toLowerCase()}
+              <button onClick={handleDelete} disabled={busy || confirmText.trim().toLowerCase() !== String(deleting.worker.username).trim().toLowerCase()}
                 className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white py-2.5 rounded-xl text-sm font-medium transition">{busy ? 'Deleting…' : 'Delete permanently'}</button>
             </div>
           </div>
