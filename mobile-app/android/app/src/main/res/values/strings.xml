@@ -4,4 +4,8 @@
     <string name="title_activity_main">Brio Vet Manager</string>
     <string name="package_name">com.briovetpharma.app</string>
     <string name="custom_url_scheme">com.briovetpharma.app</string>
+    <!-- Duty tracking notification (background GPS between check-in and check-out) -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Duty tracking</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_tracking</string>
+    <string name="capacitor_background_geolocation_notification_color">#0E7A4F</string>
 </resources>

@@ -2,12 +2,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 import { CLAIM_STATUS, money, monthLabel, thisMonth } from '../../utils/fieldForce';
+import { useT } from '../../utils/i18n';
 
 const input = 'w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500';
 const cell = 'w-full bg-slate-900 border border-slate-600 rounded-md px-1 py-1 text-white text-xs text-center';
 
 /** Secondary sales: the stockist's monthly stock statement (opening + received − sold − returned to company = closing) */
 export default function FieldStockPage() {
+  const { t: tr } = useT();
   const [list, setList] = useState([]);
   const [stockists, setStockists] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,7 +25,7 @@ export default function FieldStockPage() {
   return (
     <div className="p-4 max-w-lg mx-auto">
       <div className="flex items-center justify-between mb-3">
-        <h1 className="text-xl font-bold text-white">Stock statements</h1>
+        <h1 className="text-xl font-bold text-white">{tr('Stock statements')}</h1>
         <button onClick={() => setEditing({ stockist_id: '', month: thisMonth() })} className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-xl">+ New</button>
       </div>
       <p className="text-slate-400 text-xs mb-4">Stockist ka mahine ka stock aur sale (secondary sales). Admin approve karega.</p>

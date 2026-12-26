@@ -1,3 +1,4 @@
+import { downloadXlsx } from './exporters';
 // Shared helpers for the field force screens (field app + admin)
 
 export const CUSTOMER_TYPES = [
@@ -80,19 +81,9 @@ export function getPosition(timeout = 15000) {
   });
 }
 
-/** Rows → CSV download (Excel opens it) */
+/** Rows → Excel (.xlsx) download. (Kept the old name: every report screen calls it.) */
 export function downloadCsv(filename, header, rows) {
-  const esc = (v) => {
-    const s = v === null || v === undefined ? '' : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = [header, ...rows].map((r) => r.map(esc).join(',')).join('\n');
-  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  downloadXlsx(filename, header, rows);
 }
 
 // ── Phases 2–4: orders, targets, expenses, collections, sales ─────────────────

@@ -4,6 +4,7 @@ import api from '../../utils/api';
 import {
   btn, card, errMsg, inputCls, Modal, PageTitle, Spinner, Tabs,
 } from './website/ui';
+import { downloadXlsx } from '../../utils/exporters';
 
 // Free samples: company stock → MRs → doctors. All numbers come from the server's stock ledger.
 
@@ -20,14 +21,7 @@ const monthStart = () => `${today().slice(0, 8)}01`;
 const fmt = (v) => Number(v || 0).toLocaleString('en-IN');
 const label = 'text-slate-400 text-xs block mb-1';
 
-function downloadCsv(name, head, rows) {
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const csv = [head, ...rows].map((r) => r.map(esc).join(',')).join('\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv' }));
-  a.download = name;
-  a.click();
-}
+const downloadCsv = (name, head, rows) => downloadXlsx(name, head, rows);
 
 function Stat({ title, value, tone = 'text-white' }) {
   return (
@@ -307,7 +301,7 @@ function DistributionTab({ samples, workers }) {
     <>
       <div className="flex flex-wrap justify-between items-start gap-2">
         <ReportFilters filt={filt} setFilt={setFilt} workers={workers} samples={samples} doctors={doctors} />
-        <button className={btn.ghost} disabled={!rows?.length} onClick={exportCsv}>Export CSV</button>
+        <button className={btn.ghost} disabled={!rows?.length} onClick={exportCsv}>Export Excel</button>
       </div>
       <p className="text-slate-500 text-xs mb-2">“Assigned / distributed / remaining” columns are the MR's stock totals to date. {rows ? `${rows.length} row(s), ${fmt(total)} samples given in this period.` : ''}</p>
       {!rows ? <Spinner /> : !rows.length ? <p className="text-slate-500 text-sm">No samples given in this period.</p> : (
@@ -357,7 +351,7 @@ function SummaryTab({ workers }) {
     <>
       <div className="flex flex-wrap justify-between items-start gap-2">
         <ReportFilters filt={filt} setFilt={setFilt} workers={workers} />
-        <button className={btn.ghost} disabled={!rows?.length} onClick={exportCsv}>Export CSV</button>
+        <button className={btn.ghost} disabled={!rows?.length} onClick={exportCsv}>Export Excel</button>
       </div>
       <p className="text-slate-500 text-xs mb-2">Assigned / distributed / remaining are totals to date; doctor-wise detail is for the chosen period.</p>
       {!rows ? <Spinner /> : !rows.length ? <p className="text-slate-500 text-sm">No salesmen.</p> : (

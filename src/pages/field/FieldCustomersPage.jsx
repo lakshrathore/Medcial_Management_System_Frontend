@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 import { CUSTOMER_TYPES, customerType, fmtDate, fmtTime } from '../../utils/fieldForce';
+import { useT } from '../../utils/i18n';
 
 const inputCls = 'w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500';
 
@@ -163,6 +164,7 @@ export function CustomerHistoryModal({ customerId, onClose }) {
 }
 
 export default function FieldCustomersPage() {
+  const { t: tr } = useT();
   const [list, setList] = useState([]);
   const [type, setType] = useState('');
   const [q, setQ] = useState('');
@@ -187,7 +189,7 @@ export default function FieldCustomersPage() {
   return (
     <div className="p-4 max-w-lg mx-auto">
       <div className="flex items-center justify-between mb-3">
-        <h1 className="text-xl font-bold text-white">Customers</h1>
+        <h1 className="text-xl font-bold text-white">{tr('Customers')}</h1>
         <button onClick={() => setAdding(true)} className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-2 rounded-xl">➕ Naya</button>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-2 mb-2">

@@ -13,7 +13,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    // a wrong password / two-step code is answered here, not by sending the user to the login page
+    const isLogin = /\/auth\/(login|2fa)$/.test(err.config?.url || '');
+    if (err.response?.status === 401 && !isLogin) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       window.location.href = '/login';

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
+import { useT } from '../../utils/i18n';
 import {
   ATTENDANCE_STATUS, customerType, fmtDate, fmtMinutes, fmtTime, localYmd,
 } from '../../utils/fieldForce';
@@ -72,6 +73,7 @@ function TeamMap() {
 }
 
 export default function FieldTeamPage() {
+  const { t: tr } = useT();
   const [data, setData] = useState(null);
   const [leaves, setLeaves] = useState([]);
   const [open, setOpen] = useState(null); // member id whose visits are shown
@@ -122,7 +124,7 @@ export default function FieldTeamPage() {
 
   return (
     <div className="p-4 max-w-lg mx-auto">
-      <h1 className="text-xl font-bold text-white mb-1">Meri Team</h1>
+      <h1 className="text-xl font-bold text-white mb-1">{tr('Meri Team')}</h1>
       <p className="text-slate-400 text-xs mb-3">{fmtDate(data.date)} · {s.members} log</p>
       <div className="grid grid-cols-4 gap-2 mb-4 text-center">
         {[['Present', s.present, 'text-emerald-300'], ['Abhi on', s.checked_in_now, 'text-green-300'], ['Leave', s.on_leave, 'text-amber-300'], ['Absent', s.absent, 'text-red-300']].map(([l, v, c]) => (

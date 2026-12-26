@@ -5,6 +5,26 @@ import {
   CLAIM_STATUS, DA_TYPES, EXPENSE_TYPES, expenseType, downloadCsv, fmtDate, money, monthBounds, monthLabel, openSigned, thisMonth,
 } from '../../utils/fieldForce';
 import { selectCls, inputCls, Spinner, Modal, useFieldPeople } from './SalesOrdersPage';
+import { downloadPdf, companyInfo } from '../../utils/exporters';
+
+/** Monthly expense statement of one salesman (every claim, with what was approved) */
+async function statementPdf(p, month) {
+  const [from, to] = monthBounds(month);
+  const [c, r] = await Promise.all([companyInfo(), api.get('/expenses', { params: { scope: 'team', worker_id: p.user_id, from, to } })]);
+  const rows = [...r.data].sort((a, b) => String(a.claim_date).localeCompare(String(b.claim_date)));
+  await downloadPdf({
+    ...c, filename: `expenses-${(p.code || p.name).replace(/\W+/g, '-')}-${month}.pdf`, title: 'Expense statement', subtitle: monthLabel(month),
+    info: [['Salesman', p.name], ['Code', p.code || '-'], ['Claimed', money(p.claimed)], ['Approved', money(p.approved)]],
+    header: ['Date', 'Expense', 'Details', 'Claimed', 'Status', 'Approved'],
+    rows: rows.map((e) => [fmtDate(e.claim_date),
+      `${expenseType(e.expense_type).label.split(' (')[0]}${e.da_type ? ` (${DA_TYPES.find((d) => d.value === e.da_type)?.label})` : ''}${e.km ? ` ${Number(e.km)} km` : ''}`,
+      [e.description, e.decision_note && `Note: ${e.decision_note}`].filter(Boolean).join(' - '), money(e.amount), CLAIM_STATUS[e.status].label,
+      e.status === 'approved' ? money(e.approved_amount) : '-']),
+    foot: [['', '', 'Total', money(p.claimed), '', money(p.approved)]],
+    columnStyles: { 3: { halign: 'right' }, 5: { halign: 'right' } },
+    note: p.pending ? `${money(p.pending)} is still waiting for approval.` : '',
+  });
+}
 
 export default function ExpensesPage() {
   const people = useFieldPeople();
@@ -81,7 +101,7 @@ export default function ExpensesPage() {
         <>
           <div className="flex justify-between items-center mb-2">
             <span className="text-slate-400 text-sm">{rows.length} claims · {money(rows.reduce((a, r) => a + Number(r.amount), 0))}</span>
-            <button onClick={exportClaims} disabled={!rows.length} className="px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ CSV</button>
+            <button onClick={exportClaims} disabled={!rows.length} className="px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ Excel</button>
           </div>
           <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-x-auto">
             <table className="w-full text-sm">
@@ -116,13 +136,13 @@ export default function ExpensesPage() {
         <>
           <div className="flex justify-between items-center mb-2">
             <span className="text-slate-400 text-sm">{monthLabel(month)}</span>
-            <button onClick={exportSummary} disabled={!summary.people.length} className="px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ CSV</button>
+            <button onClick={exportSummary} disabled={!summary.people.length} className="px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ Excel</button>
           </div>
           <div className="bg-slate-800 border border-slate-700 rounded-2xl overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-slate-400 text-xs uppercase"><tr className="border-b border-slate-700">
                 <th className="text-left p-3">Salesman</th>{EXPENSE_TYPES.map((t) => <th key={t.value} className="text-right p-3">{t.label.split(' (')[0]}</th>)}
-                <th className="text-right p-3">Claimed</th><th className="text-right p-3">Approved</th><th className="text-right p-3">Pending</th>
+                <th className="text-right p-3">Claimed</th><th className="text-right p-3">Approved</th><th className="text-right p-3">Pending</th><th className="p-3" />
               </tr></thead>
               <tbody>
                 {summary.people.map((p) => (
@@ -131,6 +151,7 @@ export default function ExpensesPage() {
                     {EXPENSE_TYPES.map((t) => <td key={t.value} className="p-3 text-right text-slate-300">{p.by_type[t.value] ? money(p.by_type[t.value]) : '—'}</td>)}
                     <td className="p-3 text-right text-white">{money(p.claimed)}</td><td className="p-3 text-right text-emerald-300">{money(p.approved)}</td>
                     <td className="p-3 text-right text-amber-300">{money(p.pending)}</td>
+                    <td className="p-3 text-right"><button onClick={() => statementPdf(p, month).catch(() => toast.error('PDF failed'))} className="text-blue-300 text-xs whitespace-nowrap">⬇ PDF</button></td>
                   </tr>
                 ))}
                 {!summary.people.length && <tr><td colSpan={10} className="p-6 text-center text-slate-500">No claims this month</td></tr>}

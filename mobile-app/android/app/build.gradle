@@ -7,13 +7,14 @@ if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProp
 
 android {
     namespace "com.briovetpharma.app"
+    buildFeatures { buildConfig true } // BrioDevicePlugin reports the app version
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.briovetpharma.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.1"
+        versionCode 3
+        versionName "1.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -47,6 +48,7 @@ repositories {
 }
 
 dependencies {
+    implementation "androidx.localbroadcastmanager:localbroadcastmanager:1.1.0" // GpsUploader listens to the GPS service
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"

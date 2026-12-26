@@ -5,6 +5,7 @@ import {
   btn, card, cms, errMsg, imgUrl, inputCls, Modal, PageTitle, Spinner, Tabs,
 } from './ui';
 import { DelhiveryHeaderButtons, DelhiveryPanel } from './DelhiveryPanel';
+import { downloadXlsx } from '../../../utils/exporters';
 
 const STATUS = [['', 'All'], ['new', 'New'], ['confirmed', 'Confirmed'], ['packed', 'Packed'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']];
 const PAY = [
@@ -347,20 +348,15 @@ export default function ShopOrdersPage() {
 
   const exportCsv = () => {
     const head = ['Date', 'Order', 'Name', 'Phone', 'City', 'Delivery', 'Items', 'Total', 'Status', 'Payment method', 'Payment', 'AWB'];
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = [head, ...data.orders.map((o) => [when(o.created_at), o.order_no, o.customer_name, o.phone, o.city, o.delivery_name, o.item_count, o.total, o.status, o.payment_method, o.payment_status, o.awb])]
-      .map((r) => r.map(esc).join(',')).join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv' }));
-    a.download = `shop-orders-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
+    downloadXlsx(`shop-orders-${new Date().toISOString().slice(0, 10)}.xlsx`, head,
+      data.orders.map((o) => [when(o.created_at), o.order_no, o.customer_name, o.phone, o.city, o.delivery_name, o.item_count, o.total, o.status, o.payment_method, o.payment_status, o.awb]));
   };
 
   return (
     <div className="max-w-5xl">
       <PageTitle title="Shop Orders" subtitle="Orders placed on the website. Online (Razorpay) payments are confirmed automatically; check UPI screenshots and collect COD by hand. Then update the status as you pack and ship.">
         <DelhiveryHeaderButtons onChanged={load} />
-        <button className={btn.ghost} onClick={exportCsv} disabled={!data?.orders?.length}>Export CSV</button>
+        <button className={btn.ghost} onClick={exportCsv} disabled={!data?.orders?.length}>Export Excel</button>
       </PageTitle>
       {data && (data.counts.to_verify > 0 || data.counts.new_orders > 0) && (
         <div className="flex flex-wrap gap-3 mb-4">

@@ -5,10 +5,13 @@ import toast from 'react-hot-toast';
 import {
   EXPENSE_TYPES, DA_TYPES, CLAIM_STATUS, expenseType, fmtDate, localYmd, money, compressImage, openSigned, thisMonth, monthBounds,
 } from '../../utils/fieldForce';
+import { sendOrQueue, cachedGet } from '../../utils/offline';
+import { useT } from '../../utils/i18n';
 
 const input = 'w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500';
 
 export default function FieldExpensesPage() {
+  const { t: tr } = useT();
   const { isManager } = useOutletContext();
   const [tab, setTab] = useState('mine');
   const [month, setMonth] = useState(thisMonth());
@@ -48,7 +51,7 @@ export default function FieldExpensesPage() {
   return (
     <div className="p-4 max-w-lg mx-auto">
       <div className="flex items-center justify-between mb-3">
-        <h1 className="text-xl font-bold text-white">Expenses (TA/DA)</h1>
+        <h1 className="text-xl font-bold text-white">{tr('Expenses (TA/DA)')}</h1>
         <button onClick={() => setAdding(true)} className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-xl">+ Claim</button>
       </div>
       {isManager && (
@@ -140,7 +143,7 @@ function ClaimForm({ onClose, onSaved }) {
   const [f, setF] = useState({ claim_date: localYmd(), expense_type: 'da', da_type: 'headquarter', km: '', amount: '', description: '' });
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { api.get('/expenses/config').then((r) => setCfg(r.data)).catch(() => setCfg({ ta_rate_per_km: 0, da_rates: {} })); }, []);
+  useEffect(() => { cachedGet('/expenses/config').then((r) => setCfg(r.data)).catch(() => setCfg({ ta_rate_per_km: 0, da_rates: {} })); }, []);
 
   const daRate = cfg?.da_rates?.[f.da_type];
   const computed = f.expense_type === 'da' && daRate !== null && daRate !== undefined ? daRate
@@ -151,11 +154,13 @@ function ClaimForm({ onClose, onSaved }) {
     if (computed === null && !(Number(f.amount) > 0)) return toast.error('Amount daalo');
     setSaving(true);
     try {
-      const fd = new FormData();
-      Object.entries(f).forEach(([k, v]) => { if (v !== '') fd.append(k, v); });
-      if (file) fd.append('receipt', await compressImage(file));
-      const r = await api.post('/expenses', fd);
-      toast.success(`Claim ho gaya: ${money(r.data.amount)}`);
+      const receipt = file ? await compressImage(file) : null;
+      const r = await sendOrQueue('post', '/expenses', {
+        kind: 'expense', label: `${expenseType(f.expense_type).label.split(' (')[0]} ${f.claim_date}`,
+        form: f, files: receipt ? { receipt: { blob: receipt, name: receipt.name || 'receipt.jpg' } } : undefined,
+      });
+      if (r.queued) toast.success('📴 Network nahi hai: claim phone mein save hai, network aate hi bhej denge', { duration: 5000 });
+      else toast.success(`Claim ho gaya: ${money(r.data.amount)}`);
       onSaved();
     } catch (err) { toast.error(err.response?.data?.message || 'Claim save nahi hua'); }
     setSaving(false);

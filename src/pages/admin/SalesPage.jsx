@@ -4,6 +4,7 @@ import api from '../../utils/api';
 import toast from 'react-hot-toast';
 import { CLAIM_STATUS, downloadCsv, fmtDate, localYmd, money, monthLabel, thisMonth } from '../../utils/fieldForce';
 import { StatementForm } from '../field/FieldStockPage';
+import { downloadPdf, companyInfo } from '../../utils/exporters';
 import { selectCls, inputCls, Spinner, Modal, useFieldPeople } from './SalesOrdersPage';
 
 const TABS = [['invoices', 'Primary invoices'], ['statements', 'Stock statements'], ['primary', 'Primary sales report'], ['secondary', 'Secondary sales report']];
@@ -72,7 +73,7 @@ function Invoices({ stockists }) {
           <option value="">All salesmen</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <div className="ml-auto flex gap-2">
-          <button onClick={exportCsv} disabled={!rows?.length} className="px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ CSV</button>
+          <button onClick={exportCsv} disabled={!rows?.length} className="px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ Excel</button>
           <button onClick={() => setEditing({})} className="px-4 py-2 rounded-xl text-sm bg-blue-600 text-white">+ New invoice</button>
         </div>
       </div>
@@ -122,6 +123,7 @@ function Invoices({ stockists }) {
               <tr><td colSpan={4} className="text-right text-white font-semibold py-1">Total</td><td className="text-right text-white font-bold">{money(viewing.total)}</td></tr>
             </tfoot>
           </table>
+          <button onClick={() => invoicePdf(viewing).catch(() => toast.error('PDF failed'))} className="mb-3 px-3 py-2 rounded-lg text-sm bg-slate-700 text-white">⬇ PDF</button>
           <div className="text-slate-400 text-xs mb-1">Payments</div>
           {viewing.collections.length ? viewing.collections.map((c) => (
             <div key={c.id} className="text-sm text-slate-300">{fmtDate(c.collected_on)} · {money(c.amount)} · {c.mode}{c.reference_no ? ` #${c.reference_no}` : ''} · {CLAIM_STATUS[c.status].label}</div>
@@ -130,6 +132,20 @@ function Invoices({ stockists }) {
       )}
     </>
   );
+}
+
+async function invoicePdf(v) {
+  const c = await companyInfo();
+  await downloadPdf({
+    ...c, filename: `invoice-${v.invoice_no}.pdf`, title: `Invoice ${v.invoice_no}`, subtitle: `Date ${fmtDate(v.invoice_date)}`,
+    info: [['Billed to', v.stockist_name], ['Salesman', v.worker_name || '-'], ['Invoice date', fmtDate(v.invoice_date)], ['Due date', v.due_date ? fmtDate(v.due_date) : '-']],
+    header: ['#', 'Product', 'Qty', 'Free', 'Rate', 'Amount'],
+    rows: v.items.map((i, n) => [n + 1, i.name, i.qty, i.free_qty || '', money(i.rate), money(i.amount)]),
+    foot: [['', '', '', '', 'Subtotal', money(v.subtotal)], ['', '', '', '', 'Tax', money(v.tax_amount)], ['', '', '', '', 'Total', money(v.total)],
+      ['', '', '', '', 'Received', money(v.received)], ['', '', '', '', 'Balance', money(v.balance)]],
+    columnStyles: { 0: { cellWidth: 10 }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
+    note: v.notes || '',
+  });
 }
 
 function InvoiceForm({ initial, stockists, people, onClose, onSaved }) {
@@ -280,7 +296,7 @@ function PrimaryReport() {
         </select>
         <input type="date" className={selectCls} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
         <input type="date" className={selectCls} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
-        <button onClick={exportCsv} disabled={!d?.rows.length} className="ml-auto px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ CSV</button>
+        <button onClick={exportCsv} disabled={!d?.rows.length} className="ml-auto px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ Excel</button>
       </div>
       {!d ? <Spinner /> : (
         <>
@@ -315,7 +331,7 @@ function SecondaryReport() {
         <input type="month" className={selectCls} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
         <input type="month" className={selectCls} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
         <label className="text-slate-300 text-sm flex items-center gap-2"><input type="checkbox" checked={f.approved_only === '1'} onChange={(e) => setF({ ...f, approved_only: e.target.checked ? '1' : '' })} /> Approved statements only</label>
-        <button onClick={exportCsv} disabled={!d?.rows.length} className="ml-auto px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ CSV</button>
+        <button onClick={exportCsv} disabled={!d?.rows.length} className="ml-auto px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ Excel</button>
       </div>
       {!d ? <Spinner /> : (
         <>

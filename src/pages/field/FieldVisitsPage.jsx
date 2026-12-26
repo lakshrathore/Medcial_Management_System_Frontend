@@ -7,6 +7,8 @@ import {
   VISIT_PURPOSES, compressImage, customerType, fmtDate, localYmd,
 } from '../../utils/fieldForce';
 import { AddCustomerModal } from './FieldCustomersPage';
+import { sendOrQueue, cachedGet, subscribe } from '../../utils/offline';
+import { useT } from '../../utils/i18n';
 
 // Products talked about in the visit (from the Drugs list): tap to add / remove
 function ProductPicker({ drugs, value, onChange }) {
@@ -84,6 +86,7 @@ const OUTCOME_OPTIONS = [
 ];
 
 export default function FieldVisitsPage() {
+  const { t: tr } = useT();
   const navigate = useNavigate();
   const { hasActiveSession, sessionId } = useOutletContext();
   const { user } = useAuth();
@@ -119,6 +122,15 @@ export default function FieldVisitsPage() {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [sessionId]);
 
+  // When queued (offline) visits finish sending, reload so the list shows the server's copy
+  const lastPending = useRef(0);
+  const reloadRef = useRef(null);
+  reloadRef.current = () => loadData();
+  useEffect(() => subscribe((st) => {
+    if (lastPending.current > 0 && st.pending === 0 && st.online && reloadRef.current) reloadRef.current();
+    lastPending.current = st.pending;
+  }), []);
+
   useEffect(() => {
     if (activeVisit) startArrivalTimer(new Date(activeVisit.arrival_time));
     else { if (timerRef.current) clearInterval(timerRef.current); setArrivalTimer(''); }
@@ -127,16 +139,29 @@ export default function FieldVisitsPage() {
   const loadData = async () => {
     setLoading(true);
     try {
+      // cachedGet: without network the last saved lists are used, so visits can still be recorded
       const [v, p, d] = await Promise.all([
         // own visits / plans only (a manager would otherwise get the whole team's)
-        api.get('/field/visits', { params: { date_from: today, date_to: today, worker_id: user.id } }),
-        api.get('/visit-plans', { params: { date: today, status: 'planned', worker_id: user.id } }),
-        api.get('/doctors'),
+        cachedGet('/field/visits', { date_from: today, date_to: today, worker_id: user.id }),
+        cachedGet('/visit-plans', { date: today, status: 'planned', worker_id: user.id }),
+        cachedGet('/doctors'),
       ]);
       setVisits(v.data); setPlans(p.data); setDoctors(d.data);
+      // a visit started offline that has now reached the server: use the server's id (photo, samples work again)
+      setActiveVisit((cur) => {
+        if (!cur) {
+          // app was closed during a visit: bring back the open one of this session so it can be ended
+          const open = (v.data || []).filter((x) => !x.departure_time && sessionId && String(x.session_id) === String(sessionId))
+            .sort((x, y) => new Date(y.arrival_time) - new Date(x.arrival_time))[0];
+          return open ? { ...open, offline: false, has_photo: !!open.has_photo } : cur;
+        }
+        if (!cur.offline) return cur;
+        const sent = (v.data || []).find((x) => x.client_uid && x.client_uid === cur.client_uid);
+        return sent ? { ...cur, id: sent.id, offline: false } : cur;
+      });
     } catch {}
-    api.get('/drugs').then((r) => setDrugs(r.data)).catch(() => {});
-    api.get('/sample-stock/my').then((r) => setMyStock(r.data)).catch(() => setMyStock(null));
+    cachedGet('/drugs').then((r) => setDrugs(r.data)).catch(() => {});
+    cachedGet('/sample-stock/my').then((r) => setMyStock(r.data)).catch(() => setMyStock(null));
     setLoading(false);
   };
 
@@ -205,29 +230,37 @@ export default function FieldVisitsPage() {
     if (!form.doctor_id) return toast.error('Customer select karo');
     try {
       const picked = sampleRows(sampleList);
-      const r = await api.post('/field/visits', {
-        session_id: sessionId,
-        ...form,
-        ...(picked.length ? { samples: picked } : {}),
-      });
-      const newVisit = { id: r.data.id, doctor_id: form.doctor_id, arrival_time: new Date().toISOString(), arrival_lat: form.arrival_lat, arrival_lng: form.arrival_lng, outcome: form.outcome, has_photo: false };
+      const arrival = new Date().toISOString();
       const doc = doctors.find(d => String(d.id) === String(form.doctor_id));
+      const r = await sendOrQueue('post', '/field/visits', {
+        kind: 'visit', label: doc?.name,
+        body: { session_id: sessionId, ...form, ...(picked.length ? { samples: picked } : {}), arrival_time: arrival },
+      });
+      const newVisit = {
+        id: r.queued ? null : r.data.id, client_uid: r.uid, offline: !!r.queued, doctor_id: form.doctor_id, arrival_time: arrival,
+        arrival_lat: form.arrival_lat, arrival_lng: form.arrival_lng, outcome: form.outcome, has_photo: false,
+      };
       if (doc) { newVisit.doctor_name = doc.name; newVisit.clinic_name = doc.clinic_name; }
       setActiveVisit(newVisit);
       setShowModal(false);
-      toast.success(`${doc?.name} ke paas pahunch gaye! ⏱ Timer shuru`);
-      loadData();
+      if (r.queued) toast.success(`📴 Network nahi hai: visit phone mein save hai, network aate hi bhej denge`, { duration: 5000 });
+      else toast.success(`${doc?.name} ke paas pahunch gaye! ⏱ Timer shuru`);
+      if (!r.queued) loadData();
     } catch (err) { toast.error(err.response?.data?.message || 'Error'); }
   };
 
   const handleDepart = async () => {
     if (!activeVisit) return;
     try {
-      const r = await api.put(`/field/visits/${activeVisit.id}/depart`);
-      toast.success(`Visit complete! ${r.data.duration_minutes} min ruke 👋`);
+      // by client_uid: works for a visit saved offline too, and is safe to send twice
+      const r = activeVisit.id && !activeVisit.client_uid
+        ? { data: (await api.put(`/field/visits/${activeVisit.id}/depart`)).data }
+        : await sendOrQueue('put', `/field/visits/client/${activeVisit.client_uid}/depart`, { kind: 'depart', label: activeVisit.doctor_name, body: { departure_time: new Date().toISOString() } });
+      if (r.queued) toast.success('📴 Visit complete: phone mein save hai, network aate hi bhej denge');
+      else toast.success(`Visit complete! ${r.data.duration_minutes} min ruke 👋`);
       setActiveVisit(null);
-      loadData();
-    } catch (err) { toast.error('Error'); }
+      if (!r.queued) loadData();
+    } catch (err) { toast.error(err.response?.data?.message || 'Error'); }
   };
 
   // Optional visit photo (back camera), private: only the MR, their manager and the admin can open it
@@ -281,7 +314,7 @@ export default function FieldVisitsPage() {
 
   return (
     <div className="p-4 max-w-lg mx-auto">
-      <h1 className="text-xl font-bold text-white mb-4">Visits (DCR)</h1>
+      <h1 className="text-xl font-bold text-white mb-4">{tr('Visits (DCR)')}</h1>
 
       {/* My sample stock */}
       {myStock && (myStock.assigned > 0 || myStock.items?.length > 0) && (
@@ -317,6 +350,9 @@ export default function FieldVisitsPage() {
               <div className="text-slate-400 text-xs">Time spent</div>
             </div>
           </div>
+          {activeVisit.offline ? (
+            <div className="text-amber-300 text-xs mt-2">📴 Ye visit network aane par bheja jayega. Photo aur samples badalna tab ho payega.</div>
+          ) : (<>
           <button onClick={() => openEditSamples(activeVisit)}
             className="w-full bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition mt-2">
             🧪 Samples diye{activeVisit.samples_given ? `: ${activeVisit.samples_given}` : ''}
@@ -326,6 +362,7 @@ export default function FieldVisitsPage() {
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; uploadPhoto(activeVisit.id, f); }} />
             {photoBusy ? 'Upload ho raha hai…' : activeVisit.has_photo ? '📷 Photo badlein' : '📷 Photo lein (optional)'}
           </label>
+          </>)}
           <button onClick={handleDepart}
             className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition mt-2">
             <span className="text-xl">🚶</span> Nikal Raha Hoon
@@ -336,7 +373,7 @@ export default function FieldVisitsPage() {
       {/* Record New Visit */}
       {!activeVisit && (
         <div className="mb-5">
-          <h2 className="text-slate-300 font-medium mb-3 text-sm">Aaj ke Plans</h2>
+          <h2 className="text-slate-300 font-medium mb-3 text-sm">{tr('Aaj ke Plans')}</h2>
           {plans.length === 0 && (
             <div className="bg-slate-800 border border-slate-700 rounded-xl p-3 text-center text-slate-400 text-sm mb-3">
               Aaj koi plan nahi hai
@@ -365,7 +402,7 @@ export default function FieldVisitsPage() {
 
       {/* Today's Visits History */}
       <div>
-        <h2 className="text-slate-300 font-medium mb-3 text-sm">Aaj ke Visits ({visits.length})</h2>
+        <h2 className="text-slate-300 font-medium mb-3 text-sm">{tr('Aaj ke Visits')} ({visits.length})</h2>
         {loading ? (
           <div className="flex justify-center py-4"><div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>
         ) : visits.length === 0 ? (

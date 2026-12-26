@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 import { ORDER_STATUS, customerType, downloadCsv, fmtDate, localYmd, money } from '../../utils/fieldForce';
+import { downloadPdf, companyInfo } from '../../utils/exporters';
 
 export const selectCls = 'bg-slate-800 border border-slate-700 text-white rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500';
 export const inputCls = 'w-full bg-slate-900 border border-slate-600 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500';
@@ -67,7 +68,7 @@ export default function SalesOrdersPage() {
         </select>
         <input type="date" className={selectCls} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
         <input type="date" className={selectCls} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
-        <button onClick={exportCsv} disabled={!rows.length} className="ml-auto px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ CSV</button>
+        <button onClick={exportCsv} disabled={!rows.length} className="ml-auto px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ Excel</button>
       </div>
       <div className="text-slate-400 text-sm mb-2">{rows.length} orders · {money(total)}</div>
       {loading ? <Spinner /> : (
@@ -97,6 +98,20 @@ export default function SalesOrdersPage() {
       {openId && <AdminOrderDetail id={openId} onClose={close} onChanged={load} />}
     </div>
   );
+}
+
+async function orderPdf(o) {
+  const c = await companyInfo();
+  await downloadPdf({
+    ...c, filename: `order-${o.order_no}.pdf`, title: `Sales order ${o.order_no}`, subtitle: `${fmtDate(o.order_date)} · ${ORDER_STATUS[o.status].label}`,
+    info: [['Buyer', o.customer_name || o.stockist_name], ['Supply via', o.stockist_name || '-'], ['Salesman', o.worker_name], ['Price list', o.price_type.toUpperCase()]],
+    header: ['#', 'Product', 'Qty', 'Free', 'Rate', 'Amount'],
+    rows: o.items.map((i, n) => [n + 1, i.name, i.qty, i.free_qty || '', money(i.rate), money(i.amount)]),
+    foot: [['', '', '', '', 'Subtotal', money(o.subtotal)], ...(Number(o.discount_pct) ? [['', '', '', '', `Discount ${Number(o.discount_pct)}%`, `-${money(o.subtotal - o.total)}`]] : []),
+      ['', '', '', '', 'Total', money(o.total)]],
+    columnStyles: { 0: { cellWidth: 10 }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
+    note: o.notes || '',
+  });
 }
 
 function AdminOrderDetail({ id, onClose, onChanged }) {
@@ -158,6 +173,7 @@ function AdminOrderDetail({ id, onClose, onChanged }) {
           </table>
           {o.notes && <div className="text-slate-300 text-sm">📝 {o.notes}</div>}
           {o.invoice_no && <div className="text-slate-300 text-sm">🧾 Invoice {o.invoice_no}</div>}
+          <button onClick={() => orderPdf(o).catch(() => toast.error('PDF failed'))} className="px-3 py-1.5 rounded-lg text-sm bg-slate-700 text-white">⬇ PDF</button>
           <div>
             <div className="text-slate-400 text-xs mb-1">History</div>
             {o.events.map((e) => (

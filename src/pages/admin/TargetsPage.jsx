@@ -95,7 +95,7 @@ export default function TargetsPage() {
           </label>
         )}
         <div className="ml-auto flex gap-2">
-          <button onClick={exportCsv} disabled={!data?.people.length} className="px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ CSV</button>
+          <button onClick={exportCsv} disabled={!data?.people.length} className="px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ Excel</button>
           <button onClick={save} disabled={saving || !data} className="px-4 py-2 rounded-xl text-sm bg-blue-600 text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save targets'}</button>
         </div>
       </div>

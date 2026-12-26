@@ -4,6 +4,7 @@ import api from '../../utils/api';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { ORDER_STATUS, customerType, fmtDate, money } from '../../utils/fieldForce';
+import { useT } from '../../utils/i18n';
 
 const input = 'w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500';
 const Spinner = () => <div className="flex justify-center py-6"><div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>;
@@ -13,6 +14,7 @@ const Badge = ({ status }) => {
 };
 
 export default function FieldOrdersPage() {
+  const { t: tr } = useT();
   const { user } = useAuth();
   const { isManager } = useOutletContext();
   const [params, setParams] = useSearchParams();
@@ -47,7 +49,7 @@ export default function FieldOrdersPage() {
   return (
     <div className="p-4 max-w-lg mx-auto">
       <div className="flex items-center justify-between mb-3">
-        <h1 className="text-xl font-bold text-white">Orders</h1>
+        <h1 className="text-xl font-bold text-white">{tr('Orders')}</h1>
         <button onClick={() => setForm({})} className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2 rounded-xl">+ New order</button>
       </div>
       {tabs.length > 1 && (

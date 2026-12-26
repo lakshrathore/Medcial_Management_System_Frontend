@@ -8,6 +8,7 @@
     "build:apk": "node scripts/build-apk.mjs"
   },
   "dependencies": {
+    "@capacitor-community/background-geolocation": "^1.3.2",
     "@capacitor/android": "^7.6.0",
     "@capacitor/app": "^7.1.0",
     "@capacitor/core": "^7.6.0"

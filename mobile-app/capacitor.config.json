@@ -8,9 +8,10 @@
     "cleartext": false
   },
   "android": {
-    "appendUserAgent": "BrioVetApp/1.1",
+    "appendUserAgent": "BrioVetApp/1.2",
     "backgroundColor": "#052319",
     "allowMixedContent": false,
-    "adjustMarginsForEdgeToEdge": "auto"
+    "adjustMarginsForEdgeToEdge": "auto",
+    "useLegacyBridge": true
   }
 }

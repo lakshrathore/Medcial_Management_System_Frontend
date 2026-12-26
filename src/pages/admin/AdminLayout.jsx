@@ -47,6 +47,7 @@ const navItems = [
   { divider: true, label: 'More' },
   { path: '/admin/reports', label: 'Reports', icon: '📈' },
   { path: '/admin/settings', label: 'Settings', icon: '⚙️' },
+  { path: '/admin/security', label: 'Security & Audit', icon: '🔐' },
 ];
 
 /**

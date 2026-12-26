@@ -62,7 +62,7 @@ export default function CollectionsPage() {
         )}
         <div className="ml-auto flex gap-2">
           <button onClick={() => (tab === 'collections' ? exportCols() : exportOut())} disabled={tab === 'collections' ? !rows?.length : !out?.stockists.length}
-            className="px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ CSV</button>
+            className="px-3 py-2 rounded-xl text-sm bg-slate-700 text-white disabled:opacity-40">⬇ Excel</button>
           <button onClick={() => setRecording({})} className="px-4 py-2 rounded-xl text-sm bg-blue-600 text-white">+ Record payment</button>
         </div>
       </div>

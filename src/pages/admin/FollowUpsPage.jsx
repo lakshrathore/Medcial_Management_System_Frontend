@@ -67,7 +67,7 @@ export default function FollowUpsPage() {
           <option value="">All customer types</option>
           {CUSTOMER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
-        <button onClick={exportCsv} className="ml-auto bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-xl text-sm">⬇ Export CSV</button>
+        <button onClick={exportCsv} className="ml-auto bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-xl text-sm">⬇ Export Excel</button>
       </div>
       {loading ? (
         <div className="flex justify-center py-12"><div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>

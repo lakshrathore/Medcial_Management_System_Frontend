@@ -49,6 +49,7 @@ import TargetsPage from './pages/admin/TargetsPage';
 import SalesPage from './pages/admin/SalesPage';
 import CollectionsPage from './pages/admin/CollectionsPage';
 import ExpensesPage from './pages/admin/ExpensesPage';
+import SecurityPage from './pages/admin/SecurityPage';
 
 // Login
 import LoginPage from './pages/LoginPage';
@@ -121,6 +122,7 @@ function AppRoutes() {
         <Route path="sales" element={<SalesPage />} />
         <Route path="collections" element={<CollectionsPage />} />
         <Route path="expenses" element={<ExpensesPage />} />
+        <Route path="security" element={<SecurityPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="website" element={<WebsiteDashboard />} />

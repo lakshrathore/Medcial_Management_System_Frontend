@@ -3,10 +3,13 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 import { localYmd, money, monthLabel } from '../../utils/fieldForce';
+import { useT } from '../../utils/i18n';
 
 export default function FieldDashboard() {
+  const { t: tr } = useT();
   const { user } = useAuth();
-  const { hasActiveSession, sessionId } = useOutletContext();
+  const { hasActiveSession } = useOutletContext();
+  const { t } = useT();
   const [todayPlans, setTodayPlans] = useState([]);
   const [todayVisits, setTodayVisits] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -40,7 +43,7 @@ export default function FieldDashboard() {
     <div className="p-4 max-w-lg mx-auto">
       {/* Greeting */}
       <div className="mb-6">
-        <h1 className="text-xl font-bold text-white">Namaste, {user?.name?.split(' ')[0]}! 👋</h1>
+        <h1 className="text-xl font-bold text-white">{t('Namaste')}, {user?.name?.split(' ')[0]}! 👋</h1>
         <p className="text-slate-400 text-sm">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       </div>
 
@@ -50,18 +53,18 @@ export default function FieldDashboard() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               {hasActiveSession ? (
-                <><span className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse inline-block" /><span className="text-green-400 font-semibold">Checked in</span></>
+                <><span className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse inline-block" /><span className="text-green-400 font-semibold">{t('Checked in')}</span></>
               ) : (
-                <><span className="text-3xl">📍</span><span className="text-white font-semibold">Check-in nahi hua</span></>
+                <><span className="text-3xl">📍</span><span className="text-white font-semibold">{t('Not checked in')}</span></>
               )}
             </div>
             <p className="text-slate-400 text-sm">
-              {hasActiveSession ? 'GPS tracking chal raha hai (duty time)' : 'Kaam shuru karne se pehle selfie ke saath check-in karo'}
+              {hasActiveSession ? t('GPS tracking is on (duty time)') : t('Check in with a selfie before starting work')}
             </p>
           </div>
           <button onClick={() => navigate('/field/session')}
             className={`px-4 py-2 rounded-xl text-sm font-medium transition ${hasActiveSession ? 'bg-green-600 hover:bg-green-700 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'}`}>
-            {hasActiveSession ? 'View' : 'Check-in'}
+            {hasActiveSession ? t('View') : t('Check-in')}
           </button>
         </div>
       </div>
@@ -127,7 +130,7 @@ export default function FieldDashboard() {
       <div className="grid grid-cols-2 gap-3 mb-5">
         <div className="bg-slate-800 border border-slate-700 rounded-xl p-3 text-center">
           <div className="text-2xl font-bold text-white">{todayVisits.length}</div>
-          <div className="text-slate-400 text-xs mt-0.5">Aaj ke Visits</div>
+          <div className="text-slate-400 text-xs mt-0.5">{tr('Aaj ke Visits')}</div>
         </div>
         <div className="bg-slate-800 border border-slate-700 rounded-xl p-3 text-center">
           <div className="text-2xl font-bold text-white">{todayPlans.length}</div>
@@ -137,7 +140,7 @@ export default function FieldDashboard() {
 
       {/* Today's Visit Plans */}
       <div className="mb-5">
-        <h2 className="text-white font-semibold mb-3">Aaj ke Plans</h2>
+        <h2 className="text-white font-semibold mb-3">{tr('Aaj ke Plans')}</h2>
         {loading ? (
           <div className="flex justify-center py-4"><div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>
         ) : todayPlans.length === 0 ? (
@@ -161,7 +164,7 @@ export default function FieldDashboard() {
       {/* Today's completed visits */}
       {todayVisits.length > 0 && (
         <div>
-          <h2 className="text-white font-semibold mb-3">Aaj ke Visits ✅</h2>
+          <h2 className="text-white font-semibold mb-3">{tr('Aaj ke Visits')} ✅</h2>
           <div className="space-y-2">
             {todayVisits.map(v => (
               <div key={v.id} className="bg-slate-800 border border-slate-700 rounded-xl p-3">

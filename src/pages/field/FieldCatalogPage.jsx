@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 import { money } from '../../utils/fieldForce';
+import { useT } from '../../utils/i18n';
 
 export default function FieldCatalogPage() {
+  const { t: tr } = useT();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -26,7 +28,7 @@ export default function FieldCatalogPage() {
 
   return (
     <div className="p-4 max-w-lg mx-auto">
-      <h1 className="text-xl font-bold text-white mb-3">Product catalogue</h1>
+      <h1 className="text-xl font-bold text-white mb-3">{tr('Product catalogue')}</h1>
       <input className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-white text-sm mb-4 focus:outline-none focus:border-blue-500"
         placeholder="Search name, composition…" value={search} onChange={(e) => setSearch(e.target.value)} />
       {loading ? (

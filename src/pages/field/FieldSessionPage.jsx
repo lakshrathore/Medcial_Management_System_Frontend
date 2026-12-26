@@ -3,6 +3,8 @@ import { useOutletContext } from 'react-router-dom';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 import { compressImage, getPosition } from '../../utils/fieldForce';
+import { useT } from '../../utils/i18n';
+import { hasBackgroundGps } from '../../utils/native';
 
 // Front-camera selfie: on phones `capture="user"` opens the selfie camera directly
 function SelfieInput({ label, file, setFile, required }) {
@@ -33,6 +35,7 @@ function SelfieInput({ label, file, setFile, required }) {
 }
 
 export default function FieldSessionPage() {
+  const { t: tr } = useT();
   const { hasActiveSession, setHasActiveSession, sessionId, setSessionId, startLocationTracking, stopLocationTracking } = useOutletContext();
   const [sessionDetail, setSessionDetail] = useState(null);
   const [visits, setVisits] = useState([]);
@@ -141,7 +144,7 @@ export default function FieldSessionPage() {
   if (!hasActiveSession) {
     return (
       <div className="p-4 max-w-lg mx-auto">
-        <h1 className="text-xl font-bold text-white mb-1">Attendance — Check-in</h1>
+        <h1 className="text-xl font-bold text-white mb-1">{tr('Attendance — Check-in')}</h1>
         <p className="text-slate-400 text-sm mb-5">Kaam shuru karne se pehle check-in karo</p>
 
         <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 text-center">
@@ -170,7 +173,9 @@ export default function FieldSessionPage() {
             <li>• Aapki location <b>sirf check-in se check-out tak</b> record hoti hai (duty time).</li>
             <li>• Aapke manager aur admin route aur visits dekh sakte hain.</li>
             <li>• Check-out ke baad koi tracking nahi hoti.</li>
-            <li>• Duty ke dauraan app khula rakhein aur phone ki Location (precise) on rakhein.</li>
+            <li>• {hasBackgroundGps()
+              ? 'Phone lock kar sakte hain, GPS chalta rahega (notification dikhega). Location (precise) on rakhein.'
+              : 'Duty ke dauraan app khula rakhein aur phone ki Location (precise) on rakhein.'}</li>
           </ul>
         </div>
       </div>
@@ -197,7 +202,7 @@ export default function FieldSessionPage() {
 
       {/* Visits in this session */}
       <div className="mb-5">
-        <h2 className="text-white font-semibold mb-3">Aaj ke Visits ({visits.length})</h2>
+        <h2 className="text-white font-semibold mb-3">{tr('Aaj ke Visits')} ({visits.length})</h2>
         {visits.length === 0 ? (
           <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center text-slate-400 text-sm">
             Abhi tak koi visit nahi hui. Visit page pe jao.

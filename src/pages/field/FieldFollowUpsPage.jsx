@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { customerType, fmtDate } from '../../utils/fieldForce';
 import { CustomerHistoryModal } from './FieldCustomersPage';
+import { useT } from '../../utils/i18n';
 
 const TABS = [
   { key: 'overdue', label: 'Overdue', color: 'text-red-300' },
@@ -14,6 +15,7 @@ const TABS = [
 ];
 
 export default function FieldFollowUpsPage() {
+  const { t: tr } = useT();
   const { user } = useAuth();
   const { isManager } = useOutletContext();
   const [tab, setTab] = useState('today');
@@ -58,7 +60,7 @@ export default function FieldFollowUpsPage() {
   return (
     <div className="p-4 max-w-lg mx-auto">
       <div className="flex items-center justify-between mb-3">
-        <h1 className="text-xl font-bold text-white">Follow-ups</h1>
+        <h1 className="text-xl font-bold text-white">{tr('Follow-ups')}</h1>
         {isManager && (
           <div className="flex bg-slate-800 border border-slate-700 rounded-xl p-0.5 text-xs">
             {[['mine', 'Mere'], ['team', 'Team']].map(([k, l]) => (

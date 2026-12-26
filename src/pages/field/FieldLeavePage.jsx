@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
+import { useT } from '../../utils/i18n';
 import {
   ATTENDANCE_STATUS, LEAVE_TYPES, fmtDate, fmtMinutes, fmtTime, localYmd,
 } from '../../utils/fieldForce';
@@ -11,6 +12,7 @@ const STATUS_CLS = {
 };
 
 export default function FieldLeavePage() {
+  const { t: tr } = useT();
   const [month, setMonth] = useState(localYmd().slice(0, 7));
   const [att, setAtt] = useState(null);
   const [leaves, setLeaves] = useState([]);
@@ -46,7 +48,7 @@ export default function FieldLeavePage() {
   return (
     <div className="p-4 max-w-lg mx-auto">
       <div className="flex items-center justify-between mb-3">
-        <h1 className="text-xl font-bold text-white">Attendance & Leave</h1>
+        <h1 className="text-xl font-bold text-white">{tr('Attendance & Leave')}</h1>
         <button onClick={() => setForm({ from_date: today, to_date: today, leave_type: 'casual', half_day: false, reason: '' })}
           className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-3 py-2 rounded-xl">📝 Leave</button>
       </div>
@@ -76,7 +78,7 @@ export default function FieldLeavePage() {
         </div>
       </div>
 
-      <h2 className="text-slate-300 font-medium text-sm mb-2">Meri leave requests</h2>
+      <h2 className="text-slate-300 font-medium text-sm mb-2">{tr('Meri leave requests')}</h2>
       {leaves.length === 0 ? (
         <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center text-slate-400 text-sm">Koi leave request nahi</div>
       ) : (

@@ -4,6 +4,7 @@ import api from '../../../utils/api';
 import {
   btn, card, cms, errMsg, inputCls, PageTitle, Spinner, Tabs,
 } from './ui';
+import { downloadXlsx } from '../../../utils/exporters';
 
 const STATUS = [['', 'All'], ['new', 'New'], ['read', 'Read'], ['replied', 'Replied'], ['archived', 'Archived']];
 const BADGE = {
@@ -40,19 +41,14 @@ export default function EnquiriesPage() {
 
   const exportCsv = () => {
     const head = ['Date', 'Name', 'Phone', 'City', 'Message', 'Status', 'Page'];
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = [head, ...(rows || []).map((e) => [new Date(e.created_at).toLocaleString(), e.name, e.phone, e.city, e.message, e.status, e.source])]
-      .map((r) => r.map(esc).join(',')).join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv' }));
-    a.download = `enquiries-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
+    downloadXlsx(`enquiries-${new Date().toISOString().slice(0, 10)}.xlsx`, head,
+      (rows || []).map((e) => [new Date(e.created_at).toLocaleString(), e.name, e.phone, e.city, e.message, e.status, e.source]));
   };
 
   return (
     <div className="max-w-5xl">
       <PageTitle title="Website Enquiries" subtitle="Messages sent from the contact form on the website.">
-        <button className={btn.ghost} onClick={exportCsv} disabled={!rows?.length}>Export CSV</button>
+        <button className={btn.ghost} onClick={exportCsv} disabled={!rows?.length}>Export Excel</button>
       </PageTitle>
       <div className="flex flex-wrap gap-3 items-start">
         <Tabs tabs={STATUS} value={status} onChange={setStatus} />

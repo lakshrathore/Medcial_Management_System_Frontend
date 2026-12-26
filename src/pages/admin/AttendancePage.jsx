@@ -89,7 +89,7 @@ function Register() {
           <option value="">Everyone</option>
           {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.role === 'manager' ? ' (Manager)' : ''}</option>)}
         </select>
-        <button onClick={exportCsv} className="ml-auto bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-xl text-sm">⬇ Export CSV</button>
+        <button onClick={exportCsv} className="ml-auto bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-xl text-sm">⬇ Export Excel</button>
       </div>
 
       {mode === 'day' && data && (
