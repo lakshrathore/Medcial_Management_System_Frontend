@@ -163,4 +163,42 @@ export const IMPORT_TYPES = {
     preview: ['stockist_name', 'city', 'contact_number', 'type'],
     stats: [['created', 'new stockists'], ['updated', 'stockists updated']],
   },
+
+  primary_sales: {
+    title: 'Primary sales (invoices)',
+    icon: '🧾',
+    noun: 'invoice line',
+    page: '/admin/sales',
+    intro: 'One row per product on an invoice. Rows with the same INVOICE NO become one invoice. Invoices already in the system are refused, so a file can safely be imported once.',
+    required: 'invoice_no',
+    note: 'Stockist and product names must match the Stockists and Drugs lists (capital letters and extra spaces are ignored). Fill INVOICE DATE, STOCKIST NAME and TAX AMOUNT on the first row of each invoice. RATE is optional: the product\'s PTS is used when it is empty.',
+    columns: [
+      ['invoice_no', 'INVOICE NO', 'Required. Same number on every row of the invoice.', 'INV-1001'],
+      ['invoice_date', 'INVOICE DATE', 'Required. DD/MM/YYYY or YYYY-MM-DD.', '05/01/2026'],
+      ['stockist_name', 'STOCKIST NAME', 'Required. As in Admin → Stockists.', 'Sample Medical Agencies'],
+      ['city', 'CITY', 'Stockist city, when two stockists have the same name.', 'Hisar'],
+      ['salesman_code', 'SALESMAN CODE', 'Optional. Code or username of the salesman credited (default: the stockist\'s salesman).', 'MR101'],
+      ['product_name', 'PRODUCT NAME', 'Required. As in Admin → Drugs.', 'SAMPLE TONIC LIQ. 500ML.'],
+      ['qty', 'QTY', 'Required. Billed quantity.', '10'],
+      ['free_qty', 'FREE QTY', 'Optional free quantity.', '1'],
+      ['rate', 'RATE', 'Optional rate per unit before tax.', '75'],
+      ['tax_amount', 'TAX AMOUNT', 'Optional. GST of the whole invoice (first row only).', '90'],
+      ['due_date', 'DUE DATE', 'Optional payment due date.', '04/02/2026'],
+    ],
+    aliases: {
+      invoice: 'invoice_no', invoice_number: 'invoice_no', bill_no: 'invoice_no', bill_number: 'invoice_no', date: 'invoice_date', bill_date: 'invoice_date',
+      stockist: 'stockist_name', party_name: 'stockist_name', party: 'stockist_name', customer: 'stockist_name',
+      salesman: 'salesman_code', mr_code: 'salesman_code', code: 'salesman_code', product: 'product_name', item: 'product_name', item_name: 'product_name', drug: 'product_name',
+      quantity: 'qty', free: 'free_qty', scheme: 'free_qty', price: 'rate', gst: 'tax_amount', tax: 'tax_amount', gst_amount: 'tax_amount',
+    },
+    sample: [
+      {
+        invoice_no: 'INV-1001', invoice_date: '05/01/2026', stockist_name: 'Sample Medical Agencies', city: 'Hisar', salesman_code: 'MR101',
+        product_name: 'SAMPLE TONIC LIQ. 500ML.', qty: '10', free_qty: '1', rate: '75', tax_amount: '90', due_date: '04/02/2026',
+      },
+      { invoice_no: 'INV-1001', product_name: 'SAMPLE CALCIUM LIQ. 1 LTR.', qty: '4', rate: '40' },
+    ],
+    preview: ['invoice_no', 'invoice_date', 'stockist_name', 'product_name', 'qty'],
+    stats: [['invoices', 'invoices added'], ['lines', 'invoice lines']],
+  },
 };

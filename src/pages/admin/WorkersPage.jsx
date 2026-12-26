@@ -8,8 +8,9 @@ const SALESMAN_FIELDS = [
   { key: 'code', label: 'Code' }, { key: 'designation', label: 'Designation' }, { key: 'email', label: 'Email', type: 'email' },
   { key: 'headquarter', label: 'Head Quarter' }, { key: 'ex_station', label: 'Ex-Station' }, { key: 'out_station', label: 'Out-Station' },
   { key: 'city', label: 'City' }, { key: 'state', label: 'State' }, { key: 'country', label: 'Country' },
-  { key: 'division', label: 'Division' }, { key: 'reports_to', label: 'Assigned To (manager)' },
+  { key: 'division', label: 'Division' },
 ];
+const isField = (role) => role === 'field_worker' || role === 'manager';
 const DA_FIELDS = [
   { key: 'da_headquarter', label: 'DA Head Quarter' }, { key: 'da_ex_station', label: 'DA Ex Station' }, { key: 'da_out_station', label: 'DA Out Station' },
   { key: 'da_intransit', label: 'DA In Transit' }, { key: 'da_other', label: 'DA Other' },
@@ -31,7 +32,7 @@ export default function WorkersPage() {
   const [deleting, setDeleting] = useState(null); // { worker, history } from /delete-check
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ name: '', username: '', password: '', phone: '', role: 'worker', hourly_rate: '', department_ids: [], area_ids: [], ...blankExtra() });
+  const [form, setForm] = useState({ name: '', username: '', password: '', phone: '', role: 'worker', hourly_rate: '', department_ids: [], area_ids: [], manager_id: '', ...blankExtra() });
 
   const load = async () => {
     setLoading(true);
@@ -46,7 +47,7 @@ export default function WorkersPage() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: '', username: '', password: '', phone: '', role: roleFilter === 'field_worker' ? 'field_worker' : 'worker', hourly_rate: '', department_ids: [], area_ids: [], ...blankExtra() });
+    setForm({ name: '', username: '', password: '', phone: '', role: isField(roleFilter) ? roleFilter : 'worker', hourly_rate: '', department_ids: [], area_ids: [], manager_id: '', ...blankExtra() });
     setShowModal(true);
   };
 
@@ -57,6 +58,7 @@ export default function WorkersPage() {
       role: w.role, hourly_rate: w.hourly_rate || '',
       department_ids: w.departments?.map(d => d.id) || [],
       area_ids: w.areas?.map(a => a.id) || [],
+      manager_id: w.manager_id ? String(w.manager_id) : '',
       ...Object.fromEntries(EXTRA_KEYS.map((k) => [k, w[k] ?? ''])),
     });
     setShowModal(true);
@@ -67,12 +69,13 @@ export default function WorkersPage() {
   const handleSubmit = async () => {
     if (!form.name.trim() || (!editing && !form.username.trim())) return toast.error('Name aur Username required hain');
     try {
+      const body = { ...form, manager_id: isField(form.role) ? (form.manager_id ? Number(form.manager_id) : null) : undefined };
       if (editing) {
-        await api.put(`/workers/${editing.id}`, { ...form });
+        await api.put(`/workers/${editing.id}`, body);
         toast.success('Worker updated!');
       } else {
         if (!form.password.trim()) return toast.error('Password required hai');
-        await api.post('/workers', form);
+        await api.post('/workers', body);
         toast.success('Worker add ho gaya!');
       }
       setShowModal(false); load();
@@ -81,7 +84,7 @@ export default function WorkersPage() {
 
   const handleToggleActive = async (w) => {
     try {
-      await api.put(`/workers/${w.id}`, { ...w, is_active: w.is_active ? 0 : 1 });
+      await api.put(`/workers/${w.id}`, { ...w, manager_id: undefined, is_active: w.is_active ? 0 : 1 });
       load();
     } catch (err) { toast.error(err.response?.data?.message || 'Could not update worker'); }
   };
@@ -105,10 +108,12 @@ export default function WorkersPage() {
 
   const HISTORY_LABEL = {
     field_sessions: 'field duty sessions', location_points: 'GPS location points', doctor_visits: 'doctor visits',
-    visit_plans: 'visit plans', time_logs: 'work time logs',
+    visit_plans: 'visit plans', time_logs: 'work time logs', expense_claims: 'expense claims',
   };
 
-  const ROLE_LABEL = { worker: '🏭 Production', field_worker: '🏃 Field', admin: '⚙️ Admin' };
+  const ROLE_LABEL = { worker: '🏭 Production', field_worker: '🏃 Field (MR)', manager: '🧑‍💼 Manager (ASM / RSM)', admin: '⚙️ Admin' };
+  const managers = workers.filter((w) => w.role === 'manager' && w.is_active && (!editing || w.id !== editing.id));
+  const teamSize = (m) => workers.filter((w) => w.manager_id === m.id).length;
   const filtered = workers.filter(w => roleFilter === 'all' || w.role === roleFilter);
 
   return (
@@ -125,10 +130,10 @@ export default function WorkersPage() {
       </div>
 
       <div className="flex gap-2 mb-4 flex-wrap">
-        {['all', 'worker', 'field_worker'].map(r => (
+        {['all', 'worker', 'field_worker', 'manager'].map(r => (
           <button key={r} onClick={() => setRoleFilter(r)}
             className={`px-3 py-2 rounded-xl text-sm font-medium transition capitalize ${roleFilter === r ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500'}`}>
-            {r === 'all' ? 'All' : r === 'worker' ? '🏭 Production' : '🏃 Field'}
+            {r === 'all' ? 'All' : r === 'worker' ? '🏭 Production' : r === 'manager' ? '🧑‍💼 Managers' : '🏃 Field (MR)'}
           </button>
         ))}
       </div>
@@ -141,7 +146,7 @@ export default function WorkersPage() {
             <div key={w.id} className={`bg-slate-800 border rounded-2xl p-4 ${w.is_active ? 'border-slate-700' : 'border-slate-700/50 opacity-60'}`}>
               <div className="flex items-start justify-between mb-3">
                 <div className="w-10 h-10 bg-blue-600/20 rounded-xl flex items-center justify-center text-xl">
-                  {w.role === 'field_worker' ? '🏃' : '👷'}
+                  {w.role === 'field_worker' ? '🏃' : w.role === 'manager' ? '🧑‍💼' : '👷'}
                 </div>
                 <div className="flex gap-1">
                   <button onClick={() => openEdit(w)} className="p-1.5 text-slate-400 hover:text-blue-400 hover:bg-slate-700 rounded-lg text-sm transition">✏️</button>
@@ -158,7 +163,8 @@ export default function WorkersPage() {
                 <div>{ROLE_LABEL[w.role]}</div>
                 {w.phone && <div>📞 {w.phone}</div>}
                 {(w.designation || w.headquarter) && <div>🏢 {[w.designation, w.headquarter && `HQ ${w.headquarter}`].filter(Boolean).join(' · ')}</div>}
-                {w.reports_to && <div>👤 Reports to {w.reports_to}</div>}
+                {w.manager_name ? <div>👤 Manager: {w.manager_name}</div> : w.reports_to ? <div className="text-amber-400/80">👤 Reports to {w.reports_to} (not linked)</div> : null}
+                {w.role === 'manager' && <div>👥 Team: {teamSize(w)} direct</div>}
                 {w.hourly_rate > 0 && <div>💰 ₹{w.hourly_rate}/hr</div>}
               </div>
               {w.departments?.length > 0 && (
@@ -195,6 +201,9 @@ export default function WorkersPage() {
                   </ul>
                 </div>
               ) : <p className="text-slate-400">This worker has no visits, GPS points or time logs.</p>}
+              {deleting.history.sales_orders > 0 && (
+                <p className="text-amber-300">{deleting.history.sales_orders} sales order(s) were booked by this person, so they cannot be deleted. Deactivate them instead to keep the order history.</p>
+              )}
               {deleting.history.tasks_to_unassign > 0 && (
                 <p className="text-slate-400">{deleting.history.tasks_to_unassign} production task(s) stay, but become unassigned.</p>
               )}
@@ -249,9 +258,26 @@ export default function WorkersPage() {
                 <select value={form.role} onChange={e => setForm(p => ({ ...p, role: e.target.value }))}
                   className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500">
                   <option value="worker">🏭 Production Worker</option>
-                  <option value="field_worker">🏃 Field Worker</option>
+                  <option value="field_worker">🏃 Field Worker (MR)</option>
+                  <option value="manager">🧑‍💼 Manager (ASM / RSM / Sales Head)</option>
                 </select>
+                {editing && !isField(editing.role) && isField(form.role) && (
+                  <p className="text-amber-400 text-xs mt-1">A production worker's role cannot be changed here.</p>
+                )}
+                {form.role === 'manager' && <p className="text-slate-400 text-xs mt-1">A manager uses the field app with a Team tab: sees their team's attendance, visits, follow-ups and approves leave.</p>}
               </div>
+              {isField(form.role) && (
+                <div>
+                  <label className="text-slate-300 text-sm font-medium block mb-1.5">Manager (reports to)</label>
+                  <select value={form.manager_id} onChange={e => setForm(p => ({ ...p, manager_id: e.target.value }))}
+                    className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500">
+                    <option value="">— No manager —</option>
+                    {managers.map(m => <option key={m.id} value={m.id}>{m.name}{m.designation ? ` (${m.designation})` : ''}</option>)}
+                  </select>
+                  {managers.length === 0 && <p className="text-slate-500 text-xs mt-1">No managers yet: give someone the role “Manager” first.</p>}
+                  {editing?.reports_to && !form.manager_id && <p className="text-amber-400 text-xs mt-1">Sheet says “{editing.reports_to}”, but no manager with that name was found.</p>}
+                </div>
+              )}
               {form.role === 'worker' && (
                 <div>
                   <label className="text-slate-300 text-sm font-medium block mb-1.5">Departments</label>
@@ -267,7 +293,7 @@ export default function WorkersPage() {
                   </div>
                 </div>
               )}
-              {form.role === 'field_worker' && (
+              {isField(form.role) && (
                 <details className="bg-slate-900/40 border border-slate-700 rounded-xl p-3" open={!!(form.code || form.headquarter || form.designation)}>
                   <summary className="text-slate-300 text-sm font-medium cursor-pointer">Salesman (MR) details</summary>
                   <div className="grid grid-cols-2 gap-3 mt-3">
@@ -282,7 +308,7 @@ export default function WorkersPage() {
                   </div>
                 </details>
               )}
-              {form.role === 'field_worker' && (
+              {isField(form.role) && (
                 <div>
                   <label className="text-slate-300 text-sm font-medium block mb-1.5">Assigned Areas</label>
                   <div className="flex flex-wrap gap-2">

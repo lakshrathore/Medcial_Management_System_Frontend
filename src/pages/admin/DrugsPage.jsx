@@ -16,6 +16,7 @@ export default function DrugsPage() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null); // { id?, ...form }
   const [saving, setSaving] = useState(false);
+  const [catalogue, setCatalogue] = useState(null);
 
   const load = () => api.get('/drugs').then((r) => setRows(r.data)).catch((e) => { toast.error(errMsg(e, 'Load failed')); setRows([]); });
   useEffect(() => { load(); }, []);
@@ -78,6 +79,7 @@ export default function DrugsPage() {
                   <td className="px-3 py-2.5 text-slate-400">{d.division || '–'}</td>
                   <td className="px-3 py-2.5 text-right whitespace-nowrap">
                     <button className={btn.icon} onClick={() => setEditing({ ...EMPTY, ...d, mrp: d.mrp ?? '', pts: d.pts ?? '', ptr: d.ptr ?? '', ptd: d.ptd ?? '', division: d.division || '' })} aria-label="Edit">✏️</button>
+                    {!d.is_sample && <button className={btn.icon} onClick={() => setCatalogue(d)} aria-label="Catalogue" title="Catalogue: photo, composition, brochure">{d.image_url ? '🖼️' : '📷'}</button>}
                     <button className={btn.icon} onClick={() => remove(d)} aria-label="Remove">🗑️</button>
                   </td>
                 </tr>
@@ -89,6 +91,8 @@ export default function DrugsPage() {
       {tab === 'samples' && (
         <p className="text-slate-500 text-xs mt-3">Free samples you import are also added to the sample list the field staff choose from in visit plans and visits (Settings → Sample Products).</p>
       )}
+
+      {catalogue && <CatalogueModal drug={catalogue} onClose={() => setCatalogue(null)} onSaved={load} />}
 
       {editing && (
         <Modal title={editing.id ? 'Edit drug' : 'Add drug'} onClose={() => setEditing(null)} size="md"
@@ -123,5 +127,89 @@ export default function DrugsPage() {
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Catalogue details the salesmen see in the field app (photo, composition, brochure …) */
+function CatalogueModal({ drug, onClose, onSaved }) {
+  const [f, setF] = useState({
+    composition: drug.composition || '', pack_size: drug.pack_size || '', category: drug.category || '',
+    gst_percent: drug.gst_percent ?? '', description: drug.description || '', brochure_url: drug.brochure_url || '',
+  });
+  const [image, setImage] = useState(drug.image_url || '');
+  const [busy, setBusy] = useState('');
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+
+  const save = async () => {
+    setBusy('save');
+    try { await api.put(`/drugs/${drug.id}/catalogue`, f); toast.success('Catalogue saved'); onSaved(); onClose(); } catch (e) { toast.error(errMsg(e, 'Save failed')); }
+    setBusy('');
+  };
+  const upload = async (kind, file) => {
+    if (!file) return;
+    setBusy(kind);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const r = await api.post(`/drugs/${drug.id}/${kind}`, fd);
+      if (kind === 'image') setImage(r.data.url); else setF((p) => ({ ...p, brochure_url: r.data.url }));
+      toast.success(kind === 'image' ? 'Photo uploaded' : 'Brochure uploaded');
+      onSaved();
+    } catch (e) { toast.error(errMsg(e, 'Upload failed')); }
+    setBusy('');
+  };
+  const removeImage = async () => {
+    try { await api.delete(`/drugs/${drug.id}/image`); setImage(''); onSaved(); } catch (e) { toast.error(errMsg(e, 'Error')); }
+  };
+  const label = 'text-slate-300 text-sm font-medium block mb-1.5';
+
+  return (
+    <Modal title={`Catalogue · ${drug.name}`} onClose={onClose} size="lg"
+      footer={(
+        <>
+          <button className={btn.ghost} onClick={onClose}>Cancel</button>
+          <button className={btn.primary} onClick={save} disabled={!!busy}>{busy === 'save' ? 'Saving…' : 'Save'}</button>
+        </>
+      )}>
+      <div className="space-y-4">
+        <div className="flex gap-4 items-start">
+          <div className="w-28 h-28 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+            {image ? <img src={image} alt="" className="w-full h-full object-contain" /> : <span className="text-3xl">💊</span>}
+          </div>
+          <div className="space-y-2 text-sm">
+            <label className={`${btn.ghost} cursor-pointer inline-block`}>
+              {busy === 'image' ? 'Uploading…' : image ? 'Change photo' : 'Upload photo'}
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => upload('image', e.target.files?.[0])} />
+            </label>
+            {image && <button className="text-red-300 text-xs block" onClick={removeImage}>Remove photo</button>}
+            <div className="text-slate-500 text-xs">JPG / PNG / WebP up to 5 MB. Shown to salesmen in the catalogue.</div>
+          </div>
+        </div>
+        <div>
+          <label className={label}>Composition</label>
+          <input className={inputCls} value={f.composition} onChange={set('composition')} placeholder="e.g. Calcium 500 mg, Vitamin D3 …" />
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div><label className={label}>Pack size</label><input className={inputCls} value={f.pack_size} onChange={set('pack_size')} placeholder="1 L" /></div>
+          <div><label className={label}>Category</label><input className={inputCls} value={f.category} onChange={set('category')} placeholder="Liver tonic" /></div>
+          <div><label className={label}>GST %</label><input className={inputCls} type="number" min="0" max="100" value={f.gst_percent} onChange={set('gst_percent')} /></div>
+        </div>
+        <div>
+          <label className={label}>Description / benefits</label>
+          <textarea className={inputCls} rows={4} value={f.description} onChange={set('description')} />
+        </div>
+        <div>
+          <label className={label}>Brochure (PDF)</label>
+          <div className="flex gap-2 items-center">
+            <input className={inputCls} value={f.brochure_url} onChange={set('brochure_url')} placeholder="https://… or upload a PDF" />
+            <label className={`${btn.ghost} cursor-pointer whitespace-nowrap`}>
+              {busy === 'brochure' ? 'Uploading…' : 'Upload PDF'}
+              <input type="file" accept="application/pdf" className="hidden" onChange={(e) => upload('brochure', e.target.files?.[0])} />
+            </label>
+          </div>
+          {f.brochure_url && <a href={f.brochure_url} target="_blank" rel="noopener noreferrer" className="text-blue-300 text-xs">Open brochure</a>}
+        </div>
+      </div>
+    </Modal>
   );
 }

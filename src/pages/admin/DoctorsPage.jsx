@@ -2,13 +2,15 @@ import React, { useState, useEffect } from 'react';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
 import { ImportButtons } from './import/DataImport';
+import { CUSTOMER_TYPES, customerType } from '../../utils/fieldForce';
+import { CustomerHistoryModal } from '../field/FieldCustomersPage';
 
 const EMPTY_FORM = {
   name: '', specialization: '', clinic_name: '', phone: '', email: '', address: '', area_id: '', latitude: '', longitude: '',
-  city: '', state: '', division: '', category: '', assigned_to: '', zone: '',
+  city: '', state: '', division: '', category: '', assigned_to: '', zone: '', customer_type: 'doctor', district: '',
 };
 const EXTRA_FIELDS = [
-  { key: 'city', label: 'City' }, { key: 'state', label: 'State' }, { key: 'division', label: 'Division' },
+  { key: 'city', label: 'City' }, { key: 'district', label: 'District' }, { key: 'state', label: 'State' }, { key: 'division', label: 'Division' },
   { key: 'category', label: 'Category' }, { key: 'assigned_to', label: 'Assigned To' }, { key: 'zone', label: 'Zone' },
 ];
 
@@ -22,25 +24,30 @@ export default function DoctorsPage() {
   const [search, setSearch] = useState('');
   const [filterArea, setFilterArea] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
+  const [type, setType] = useState('');
+  const [dups, setDups] = useState([]);
+  const [history, setHistory] = useState(null);
 
   const load = async () => {
     setLoading(true);
     try {
       const [d, a, w] = await Promise.all([
-        api.get('/doctors', { params: { search, area_id: filterArea } }),
+        api.get('/doctors', { params: { search, area_id: filterArea, type: type || undefined } }),
         api.get('/areas'),
-        api.get('/workers', { params: { role: 'field_worker' } }).catch(() => ({ data: [] })),
+        api.get('/workers').catch(() => ({ data: [] })),
       ]);
-      setDoctors(d.data); setAreas(a.data); setSalesmen(w.data.filter((x) => x.is_active));
+      setDoctors(d.data); setAreas(a.data);
+      setSalesmen(w.data.filter((x) => x.is_active && (x.role === 'field_worker' || x.role === 'manager')));
     } catch { toast.error('Load failed'); }
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [filterArea]);
+  useEffect(() => { load(); }, [filterArea, type]);
 
   const openCreate = () => {
     setEditing(null);
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, customer_type: type || 'doctor' });
+    setDups([]);
     setShowModal(true);
   };
 
@@ -49,7 +56,9 @@ export default function DoctorsPage() {
     setForm({
       ...Object.fromEntries(Object.keys(EMPTY_FORM).map((k) => [k, doc[k] ?? ''])),
       latitude: doc.latitude ?? '', longitude: doc.longitude ?? '',
+      customer_type: doc.customer_type || 'doctor',
     });
+    setDups([]);
     setShowModal(true);
   };
 
@@ -63,8 +72,8 @@ export default function DoctorsPage() {
     return { value: n };
   };
 
-  const handleSubmit = async () => {
-    if (!form.name.trim()) return toast.error('Doctor name required');
+  const handleSubmit = async (force = false) => {
+    if (!form.name.trim()) return toast.error('Name required');
     const lat = coord(form.latitude, 'Latitude', 90);
     const lng = coord(form.longitude, 'Longitude', 180);
     if (lat.error || lng.error) return toast.error(lat.error || lng.error);
@@ -72,13 +81,18 @@ export default function DoctorsPage() {
     try {
       if (editing) {
         await api.put(`/doctors/${editing.id}`, { ...payload, is_active: 1 });
-        toast.success('Doctor updated!');
+        toast.success('Customer updated!');
       } else {
-        await api.post('/doctors', payload);
-        toast.success('Doctor added!');
+        await api.post('/doctors', { ...payload, force });
+        toast.success('Customer added!');
       }
       setShowModal(false); load();
     } catch (err) {
+      if (err.response?.status === 409 && err.response.data?.duplicates) {
+        setDups(err.response.data.duplicates);
+        toast.error('This customer may already exist — see the list below');
+        return;
+      }
       const msg = err.response?.data?.message
         || (err.response ? `Could not save doctor (error ${err.response.status})` : 'Could not reach the server. Check your internet and try again.');
       toast.error(msg);
@@ -95,23 +109,33 @@ export default function DoctorsPage() {
   };
 
   const q = search.toLowerCase();
-  const filtered = doctors.filter(d => !search || [d.name, d.clinic_name, d.specialization, d.city, d.assigned_to].some(v => v?.toLowerCase().includes(q)));
+  const filtered = doctors.filter(d => !search || [d.name, d.clinic_name, d.specialization, d.city, d.assigned_to, d.phone].some(v => v?.toLowerCase().includes(q)));
+  const closeHistory = () => setHistory(null);
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-white">Doctors</h1>
+        <h1 className="text-2xl font-bold text-white">Customers</h1>
         <div className="flex flex-wrap gap-2 justify-end">
         <ImportButtons type="doctors" onImported={load} compact />
         <button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 transition">
-          <span>+</span> Add Doctor
+          <span>+</span> Add Customer
         </button>
         </div>
       </div>
 
+      <div className="flex gap-2 mb-4 flex-wrap">
+        {[{ value: '', label: 'All', icon: '📇' }, ...CUSTOMER_TYPES].map((t) => (
+          <button key={t.value} onClick={() => setType(t.value)}
+            className={`px-3 py-2 rounded-xl text-sm font-medium transition ${type === t.value ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500'}`}>
+            {t.icon} {t.label}
+          </button>
+        ))}
+      </div>
+
       <div className="flex flex-wrap gap-3 mb-4">
         <input
-          type="text" placeholder="Search doctors..."
+          type="text" placeholder="Search name, city, mobile..."
           value={search} onChange={e => setSearch(e.target.value)}
           className="bg-slate-800 border border-slate-700 text-white rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-blue-500 w-full sm:w-64"
         />
@@ -120,29 +144,31 @@ export default function DoctorsPage() {
           <option value="">All Areas</option>
           {areas.map(a => <option key={a.id} value={a.id}>{a.name} - {a.city}</option>)}
         </select>
-        <span className="text-slate-500 text-sm self-center">{filtered.length} doctor(s)</span>
+        <span className="text-slate-500 text-sm self-center">{filtered.length} customer(s)</span>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center h-48"><div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" /></div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.length === 0 && <div className="col-span-3 text-slate-400 text-center py-12">No doctors found</div>}
+          {filtered.length === 0 && <div className="col-span-3 text-slate-400 text-center py-12">No customers found</div>}
           {filtered.map(doc => (
             <div key={doc.id} className="bg-slate-800 border border-slate-700 rounded-2xl p-4">
               <div className="flex items-start justify-between mb-3">
-                <div className="w-10 h-10 bg-blue-600/20 rounded-xl flex items-center justify-center text-xl">👨‍⚕️</div>
+                <div className="w-10 h-10 bg-blue-600/20 rounded-xl flex items-center justify-center text-xl" title={customerType(doc.customer_type).label}>{customerType(doc.customer_type).icon}</div>
                 <div className="flex gap-1">
+                  <button onClick={() => setHistory(doc.id)} title="History: visits, samples, follow-ups" className="p-1.5 text-slate-400 hover:text-emerald-400 hover:bg-slate-700 rounded-lg transition">🕘</button>
                   <button onClick={() => openEdit(doc)} className="p-1.5 text-slate-400 hover:text-blue-400 hover:bg-slate-700 rounded-lg transition">✏️</button>
                   <button onClick={() => handleDelete(doc.id)} className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-700 rounded-lg transition">🗑️</button>
                 </div>
               </div>
               <h3 className="text-white font-semibold">{doc.name}</h3>
+              <p className="text-slate-500 text-xs">{customerType(doc.customer_type).label}</p>
               {doc.specialization && <p className="text-blue-400 text-sm">{doc.specialization}</p>}
               {doc.clinic_name && <p className="text-slate-400 text-sm mt-1">{doc.clinic_name}</p>}
               <div className="mt-2 space-y-1 text-xs text-slate-500">
                 {doc.phone && <div>📞 {doc.phone}</div>}
-                {(doc.city || doc.area_name) && <div>📍 {[doc.area_name, doc.city || doc.area_city, doc.state].filter(Boolean).join(', ')}</div>}
+                {(doc.city || doc.area_name) && <div>📍 {[doc.area_name, doc.city || doc.area_city, doc.district, doc.state].filter(Boolean).join(', ')}</div>}
                 {doc.assigned_to && <div>👤 {doc.assigned_to}</div>}
                 {(doc.category || doc.division) && <div>🏷️ {[doc.category, doc.division].filter(Boolean).join(' · ')}</div>}
                 {doc.address && <div className="truncate">🏠 {doc.address}</div>}
@@ -158,14 +184,25 @@ export default function DoctorsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div className="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-slate-800 p-5 border-b border-slate-700 flex items-center justify-between">
-              <h2 className="text-white font-semibold text-lg">{editing ? 'Edit Doctor' : 'Add Doctor'}</h2>
+              <h2 className="text-white font-semibold text-lg">{editing ? 'Edit Customer' : 'Add Customer'}</h2>
               <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-white">✕</button>
             </div>
             <div className="p-5 space-y-4">
+              <div>
+                <label className="text-slate-300 text-sm font-medium block mb-1.5">Customer type</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {CUSTOMER_TYPES.map((t) => (
+                    <button key={t.value} type="button" onClick={() => setForm(p => ({ ...p, customer_type: t.value }))}
+                      className={`rounded-xl py-2 text-xs border ${form.customer_type === t.value ? 'border-blue-500 bg-blue-500/20 text-blue-200' : 'border-slate-600 text-slate-300'}`}>
+                      <div className="text-lg">{t.icon}</div>{t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {[
-                { key: 'name', label: 'Doctor Name *' },
+                { key: 'name', label: 'Name *' },
                 { key: 'specialization', label: 'Specialization' },
-                { key: 'clinic_name', label: 'Clinic / Hospital Name' },
+                { key: 'clinic_name', label: form.customer_type === 'doctor' ? 'Clinic / Hospital Name' : 'Firm / Shop Name' },
                 { key: 'phone', label: 'Phone' },
                 { key: 'email', label: 'Email' },
               ].map(f => (
@@ -199,7 +236,7 @@ export default function DoctorsPage() {
                   {salesmen.map((w) => <option key={w.id} value={w.name}>{w.code || w.username}</option>)}
                 </datalist>
               </div>
-              <p className="text-slate-500 text-xs">Only the salesman in “Assigned To” (and the person they report to) sees this doctor in the field app. Leave it empty to show the doctor to the salesmen of its area.</p>
+              <p className="text-slate-500 text-xs">Only the salesman in “Assigned To” (and their managers) sees this customer in the field app. Leave it empty to show it to the salesmen of its area / city.</p>
               <div>
                 <label className="text-slate-300 text-sm font-medium block mb-1.5">Address</label>
                 <textarea rows={2} value={form.address} onChange={e => setForm(p => ({ ...p, address: e.target.value }))}
@@ -223,13 +260,29 @@ export default function DoctorsPage() {
                 </div>
               </div>
             </div>
+            {dups.length > 0 && (
+              <div className="mx-5 mb-4 bg-amber-900/30 border border-amber-700/60 rounded-xl p-3 text-sm">
+                <div className="text-amber-300 font-medium mb-1">⚠️ Possible duplicate</div>
+                {dups.map((d) => (
+                  <div key={d.id} className="text-slate-200 text-xs py-0.5">
+                    {customerType(d.customer_type).icon} <b>{d.name}</b>{d.city ? ` · ${d.city}` : ''}{d.phone ? ` · ${d.phone}` : ''}
+                    <span className="text-amber-400"> ({d.match === 'mobile' ? 'same mobile' : 'same name + city'})</span>{!d.is_active && ' · inactive'}
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="p-5 border-t border-slate-700 flex gap-3">
               <button onClick={() => setShowModal(false)} className="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl text-sm transition">Cancel</button>
-              <button onClick={handleSubmit} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-sm font-medium transition">{editing ? 'Update' : 'Add Doctor'}</button>
+              {dups.length > 0 && !editing ? (
+                <button onClick={() => handleSubmit(true)} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white py-2.5 rounded-xl text-sm font-medium transition">Save anyway</button>
+              ) : (
+                <button onClick={() => handleSubmit(false)} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-sm font-medium transition">{editing ? 'Update' : 'Add Customer'}</button>
+              )}
             </div>
           </div>
         </div>
       )}
+      {history && <CustomerHistoryModal customerId={history} onClose={closeHistory} />}
     </div>
   );
 }

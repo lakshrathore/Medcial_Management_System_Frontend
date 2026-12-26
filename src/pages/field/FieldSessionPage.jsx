@@ -2,6 +2,35 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
+import { compressImage, getPosition } from '../../utils/fieldForce';
+
+// Front-camera selfie: on phones `capture="user"` opens the selfie camera directly
+function SelfieInput({ label, file, setFile, required }) {
+  const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    if (!file) { setPreview(null); return undefined; }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return (
+    <label className="block cursor-pointer">
+      <input type="file" accept="image/*" capture="user" className="hidden"
+        onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setFile(await compressImage(f)); }} />
+      {preview ? (
+        <div className="relative">
+          <img src={preview} alt="Selfie" className="w-40 h-40 object-cover rounded-full mx-auto border-4 border-green-600" />
+          <div className="text-center text-xs text-slate-400 mt-2">Tap to take again</div>
+        </div>
+      ) : (
+        <div className="w-40 h-40 rounded-full mx-auto border-2 border-dashed border-slate-500 flex flex-col items-center justify-center text-slate-300 hover:border-blue-400">
+          <span className="text-4xl">🤳</span>
+          <span className="text-xs mt-1">{label}{required ? ' *' : ''}</span>
+        </div>
+      )}
+    </label>
+  );
+}
 
 export default function FieldSessionPage() {
   const { hasActiveSession, setHasActiveSession, sessionId, setSessionId, startLocationTracking, stopLocationTracking } = useOutletContext();
@@ -12,6 +41,14 @@ export default function FieldSessionPage() {
   const [elapsed, setElapsed] = useState('');
   const [startTime, setStartTime] = useState(null);
   const timerRef = useRef(null);
+  const [selfieMode, setSelfieMode] = useState('required');
+  const [selfie, setSelfie] = useState(null);
+  const [outSelfie, setOutSelfie] = useState(null);
+  const [showCheckout, setShowCheckout] = useState(false);
+
+  useEffect(() => {
+    api.get('/field/attendance-config').then((r) => setSelfieMode(r.data.selfie)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (hasActiveSession && sessionId) {
@@ -50,47 +87,51 @@ export default function FieldSessionPage() {
     timerRef.current = setInterval(update, 1000);
   };
 
-  const getCurrentLocation = () => {
-    return new Promise((resolve, reject) => {
-      if (!navigator.geolocation) return reject(new Error('Geolocation not supported'));
-      navigator.geolocation.getCurrentPosition(
-        (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
-        reject,
-        { enableHighAccuracy: true, timeout: 15000 }
-      );
-    });
+  const sendForm = (loc, photo, extra = {}) => {
+    const fd = new FormData();
+    Object.entries({ ...loc, ...extra }).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') fd.append(k, v); });
+    if (photo) fd.append('selfie', photo);
+    return fd;
   };
 
   const handleStartSession = async () => {
+    if (selfieMode === 'required' && !selfie) return toast.error('Pehle selfie lijiye 🤳');
     setGettingLocation(true);
     try {
-      const loc = await getCurrentLocation();
+      const loc = await getPosition();
+      if (loc.latitude === undefined) {
+        toast.error('Location nahi mili. Phone ki Location (GPS) on karke try karo.');
+        setGettingLocation(false);
+        return;
+      }
       setCurrentLocation(loc);
-      const r = await api.post('/field/session/start', loc);
+      const r = await api.post('/field/session/start', sendForm(loc, selfieMode === 'off' ? null : selfie));
       setHasActiveSession(true);
       setSessionId(r.data.session_id);
       startLocationTracking(r.data.session_id);
-      toast.success('Session shuru ho gayi! 🚀');
+      setSelfie(null);
+      toast.success('Check-in ho gaya! 🚀');
       setTimeout(() => loadSessionDetail(), 500);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Location access do phir try karo');
+      toast.error(err.response?.data?.message || 'Check-in nahi hua. Dobara try karo.');
     }
     setGettingLocation(false);
   };
 
   const handleEndSession = async () => {
-    if (!window.confirm('Session end karna hai? Saare GPS tracks save ho jayenge.')) return;
     setGettingLocation(true);
     try {
-      const loc = await getCurrentLocation().catch(() => ({}));
-      await api.post('/field/session/end', { ...loc, notes: '' });
+      const loc = await getPosition(10000);
+      await api.post('/field/session/end', sendForm(loc, selfieMode === 'off' ? null : outSelfie, { notes: '' }));
       stopLocationTracking?.();
       setHasActiveSession(false);
       setSessionId(null);
       setSessionDetail(null);
       setElapsed('');
+      setOutSelfie(null);
+      setShowCheckout(false);
       if (timerRef.current) clearInterval(timerRef.current);
-      toast.success('Session samaapt! 👋');
+      toast.success('Check-out ho gaya! 👋');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Error');
     }
@@ -100,33 +141,36 @@ export default function FieldSessionPage() {
   if (!hasActiveSession) {
     return (
       <div className="p-4 max-w-lg mx-auto">
-        <h1 className="text-xl font-bold text-white mb-2">Field Session</h1>
-        <p className="text-slate-400 text-sm mb-6">Office se nikalne se pehle session start karo</p>
+        <h1 className="text-xl font-bold text-white mb-1">Attendance — Check-in</h1>
+        <p className="text-slate-400 text-sm mb-5">Kaam shuru karne se pehle check-in karo</p>
 
         <div className="bg-slate-800 border border-slate-700 rounded-2xl p-6 text-center">
-          <div className="text-6xl mb-4">📍</div>
-          <h2 className="text-white font-semibold text-lg mb-2">Session Start Karo</h2>
-          <p className="text-slate-400 text-sm mb-6">GPS tracking automatically start ho jayegi aur admin live dekh sakenge</p>
+          {selfieMode !== 'off' && (
+            <div className="mb-5">
+              <SelfieInput label="Selfie lijiye" file={selfie} setFile={setSelfie} required={selfieMode === 'required'} />
+            </div>
+          )}
           <button
             onClick={handleStartSession}
-            disabled={gettingLocation}
+            disabled={gettingLocation || (selfieMode === 'required' && !selfie)}
             className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white py-4 rounded-xl font-semibold text-lg flex items-center justify-center gap-3 transition"
           >
             {gettingLocation ? (
               <><div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> Location le raha hai...</>
             ) : (
-              <><span className="text-2xl">🚀</span> Session Start</>
+              <><span className="text-2xl">✅</span> Check-in</>
             )}
           </button>
+          <p className="text-slate-400 text-xs mt-3">Selfie, GPS location aur time ke saath attendance lagegi.</p>
         </div>
 
-        <div className="mt-4 bg-slate-800/50 border border-slate-700/50 rounded-xl p-4">
-          <h3 className="text-slate-300 text-sm font-medium mb-2">📋 Session kya karta hai:</h3>
-          <ul className="space-y-1.5 text-slate-400 text-sm">
-            <li>✅ GPS tracking shuru ho jaati hai</li>
-            <li>✅ Admin live location dekh sakta hai</li>
-            <li>✅ Har doctor visit automatically record hoti hai</li>
-            <li>✅ Travel time aur distance automatically calculate hoti hai</li>
+        <div className="mt-4 bg-blue-900/20 border border-blue-800/50 rounded-xl p-4">
+          <h3 className="text-blue-300 text-sm font-medium mb-2">📍 Location tracking</h3>
+          <ul className="space-y-1.5 text-slate-300 text-sm">
+            <li>• Aapki location <b>sirf check-in se check-out tak</b> record hoti hai (duty time).</li>
+            <li>• Aapke manager aur admin route aur visits dekh sakte hain.</li>
+            <li>• Check-out ke baad koi tracking nahi hoti.</li>
+            <li>• Duty ke dauraan app khula rakhein aur phone ki Location (precise) on rakhein.</li>
           </ul>
         </div>
       </div>
@@ -140,20 +184,20 @@ export default function FieldSessionPage() {
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <span className="w-3 h-3 bg-green-500 rounded-full animate-pulse inline-block" />
-            <span className="text-green-400 font-semibold">Session Active</span>
+            <span className="text-green-400 font-semibold">Checked in · GPS on</span>
           </div>
           <div className="text-green-300 font-mono text-lg font-bold">{elapsed}</div>
         </div>
         {sessionDetail && (
           <p className="text-slate-400 text-xs">
-            Start: {new Date(sessionDetail.start_time).toLocaleTimeString('en-IN')} · {visits.length} visits today
+            Check-in: {new Date(sessionDetail.start_time).toLocaleTimeString('en-IN')} · {visits.length} visits
           </p>
         )}
       </div>
 
       {/* Visits in this session */}
       <div className="mb-5">
-        <h2 className="text-white font-semibold mb-3">Is Session ke Visits ({visits.length})</h2>
+        <h2 className="text-white font-semibold mb-3">Aaj ke Visits ({visits.length})</h2>
         {visits.length === 0 ? (
           <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 text-center text-slate-400 text-sm">
             Abhi tak koi visit nahi hui. Visit page pe jao.
@@ -182,19 +226,34 @@ export default function FieldSessionPage() {
         )}
       </div>
 
-      {/* End Session */}
-      <button
-        onClick={handleEndSession}
-        disabled={gettingLocation}
-        className="w-full bg-red-600/20 hover:bg-red-600/40 border border-red-700/50 disabled:opacity-50 text-red-400 py-4 rounded-xl font-semibold flex items-center justify-center gap-3 transition"
-      >
-        {gettingLocation ? (
-          <><div className="w-5 h-5 border-2 border-red-400 border-t-transparent rounded-full animate-spin" /> Wait karo...</>
-        ) : (
-          <><span className="text-2xl">🏁</span> Session End Karo</>
-        )}
-      </button>
-      <p className="text-slate-500 text-xs text-center mt-2">Wapas office pahuncho tab session end karo</p>
+      {/* Check-out */}
+      {!showCheckout ? (
+        <button
+          onClick={() => setShowCheckout(true)}
+          className="w-full bg-red-600/20 hover:bg-red-600/40 border border-red-700/50 text-red-400 py-4 rounded-xl font-semibold flex items-center justify-center gap-3 transition"
+        >
+          <span className="text-2xl">🏁</span> Check-out
+        </button>
+      ) : (
+        <div className="bg-slate-800 border border-red-800/60 rounded-2xl p-5 text-center">
+          <h3 className="text-white font-semibold mb-3">Check-out karein?</h3>
+          {selfieMode !== 'off' && (
+            <div className="mb-4">
+              <SelfieInput label="Check-out selfie" file={outSelfie} setFile={setOutSelfie} />
+            </div>
+          )}
+          <p className="text-slate-400 text-xs mb-4">Check-out ke baad GPS tracking band ho jayegi.</p>
+          <div className="flex gap-3">
+            <button onClick={() => { setShowCheckout(false); setOutSelfie(null); }} disabled={gettingLocation}
+              className="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-3 rounded-xl text-sm">Cancel</button>
+            <button onClick={handleEndSession} disabled={gettingLocation}
+              className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2">
+              {gettingLocation ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : '🏁'} Check-out
+            </button>
+          </div>
+        </div>
+      )}
+      <p className="text-slate-500 text-xs text-center mt-2">Din ka kaam khatam hone par check-out karo</p>
     </div>
   );
 }

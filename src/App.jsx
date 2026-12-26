@@ -32,6 +32,23 @@ import FieldLayout from './pages/field/FieldLayout';
 import FieldDashboard from './pages/field/FieldDashboard';
 import FieldSessionPage from './pages/field/FieldSessionPage';
 import FieldVisitsPage from './pages/field/FieldVisitsPage';
+import FieldCustomersPage from './pages/field/FieldCustomersPage';
+import FieldFollowUpsPage from './pages/field/FieldFollowUpsPage';
+import FieldLeavePage from './pages/field/FieldLeavePage';
+import FieldTeamPage from './pages/field/FieldTeamPage';
+import FieldOrdersPage from './pages/field/FieldOrdersPage';
+import FieldCatalogPage from './pages/field/FieldCatalogPage';
+import FieldExpensesPage from './pages/field/FieldExpensesPage';
+import FieldCollectionsPage from './pages/field/FieldCollectionsPage';
+import FieldStockPage from './pages/field/FieldStockPage';
+import FieldMorePage from './pages/field/FieldMorePage';
+import AttendancePage from './pages/admin/AttendancePage';
+import FollowUpsPage from './pages/admin/FollowUpsPage';
+import SalesOrdersPage from './pages/admin/SalesOrdersPage';
+import TargetsPage from './pages/admin/TargetsPage';
+import SalesPage from './pages/admin/SalesPage';
+import CollectionsPage from './pages/admin/CollectionsPage';
+import ExpensesPage from './pages/admin/ExpensesPage';
 
 // Login
 import LoginPage from './pages/LoginPage';
@@ -63,7 +80,7 @@ function ProtectedRoute({ children, roles }) {
   if (roles && !roles.includes(user.role)) {
     if (user.role === 'admin') return <Navigate to="/admin" />;
     if (user.role === 'worker') return <Navigate to="/worker" />;
-    if (user.role === 'field_worker') return <Navigate to="/field" />;
+    if (user.role === 'field_worker' || user.role === 'manager') return <Navigate to="/field" />;
   }
   return children;
 }
@@ -97,6 +114,13 @@ function AppRoutes() {
         <Route path="import" element={<ImportDataPage />} />
         <Route path="visit-plans" element={<VisitPlansPage />} />
         <Route path="field-tracking" element={<FieldTrackingPage />} />
+        <Route path="attendance" element={<AttendancePage />} />
+        <Route path="follow-ups" element={<FollowUpsPage />} />
+        <Route path="sales-orders" element={<SalesOrdersPage />} />
+        <Route path="targets" element={<TargetsPage />} />
+        <Route path="sales" element={<SalesPage />} />
+        <Route path="collections" element={<CollectionsPage />} />
+        <Route path="expenses" element={<ExpensesPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="website" element={<WebsiteDashboard />} />
@@ -125,10 +149,20 @@ function AppRoutes() {
       </Route>
 
       {/* FIELD WORKER ROUTES */}
-      <Route path="/field" element={<ProtectedRoute roles={['field_worker']}><FieldLayout /></ProtectedRoute>}>
+      <Route path="/field" element={<ProtectedRoute roles={['field_worker', 'manager']}><FieldLayout /></ProtectedRoute>}>
         <Route index element={<FieldDashboard />} />
         <Route path="session" element={<FieldSessionPage />} />
         <Route path="visits" element={<FieldVisitsPage />} />
+        <Route path="customers" element={<FieldCustomersPage />} />
+        <Route path="follow-ups" element={<FieldFollowUpsPage />} />
+        <Route path="leave" element={<FieldLeavePage />} />
+        <Route path="orders" element={<FieldOrdersPage />} />
+        <Route path="catalogue" element={<FieldCatalogPage />} />
+        <Route path="expenses" element={<FieldExpensesPage />} />
+        <Route path="collections" element={<FieldCollectionsPage />} />
+        <Route path="stock" element={<FieldStockPage />} />
+        <Route path="more" element={<FieldMorePage />} />
+        <Route path="team" element={<ProtectedRoute roles={['manager']}><FieldTeamPage /></ProtectedRoute>} />
       </Route>
 
       {/* PUBLIC WEBSITE (fully CMS driven). The Android staff app never shows it: it opens the staff login. */}

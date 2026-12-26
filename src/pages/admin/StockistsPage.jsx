@@ -7,7 +7,7 @@ import {
 import { ImportButtons } from './import/DataImport';
 
 const EMPTY = {
-  name: '', contact_person: '', contact_number: '', email: '', address: '', city: '', divisions: '', zones: '', type: 'stockist',
+  name: '', contact_person: '', contact_number: '', email: '', address: '', city: '', divisions: '', zones: '', type: 'stockist', worker_id: '',
 };
 const FIELDS = [
   ['name', 'Stockist / chemist name *'], ['contact_person', 'Contact person'], ['contact_number', 'Contact number'], ['email', 'Email'],
@@ -21,9 +21,13 @@ export default function StockistsPage() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [people, setPeople] = useState([]);
 
   const load = () => api.get('/stockists').then((r) => setRows(r.data)).catch((e) => { toast.error(errMsg(e, 'Load failed')); setRows([]); });
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    api.get('/workers').then((r) => setPeople(r.data.filter((w) => w.role === 'field_worker' || w.role === 'manager'))).catch(() => {});
+  }, []);
 
   const save = async () => {
     if (!editing.name.trim() || !editing.city.trim()) return toast.error('Name and city are required');
@@ -90,7 +94,7 @@ export default function StockistsPage() {
                     {t.contact_person && <div>{t.contact_person}</div>}
                     {t.contact_number && <a href={`tel:${t.contact_number}`} className="text-slate-400 text-xs hover:text-white">📞 {t.contact_number}</a>}
                   </td>
-                  <td className="px-4 py-2.5 text-slate-400 text-xs">{[t.divisions, t.zones].filter(Boolean).join(' · ') || '–'}</td>
+                  <td className="px-4 py-2.5 text-slate-400 text-xs">{[t.divisions, t.zones].filter(Boolean).join(' · ') || '–'}{t.worker_name && <div className="text-blue-300">👤 {t.worker_name}</div>}</td>
                   <td className="px-4 py-2.5 text-right whitespace-nowrap">
                     <button className={btn.icon} onClick={() => setEditing({ ...EMPTY, ...Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v ?? ''])) })} aria-label="Edit">✏️</button>
                     <button className={btn.icon} onClick={() => remove(t)} aria-label="Remove">🗑️</button>
@@ -125,6 +129,14 @@ export default function StockistsPage() {
                   <input className={inputCls} type={k === 'email' ? 'email' : 'text'} value={editing[k]} onChange={set(k)} />
                 </div>
               ))}
+            </div>
+            <div>
+              <label className="text-slate-300 text-sm font-medium block mb-1.5">Looked after by (salesman)</label>
+              <select className={inputCls} value={editing.worker_id || ''} onChange={set('worker_id')}>
+                <option value="">— nobody —</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.role === 'manager' ? ' (manager)' : ''}</option>)}
+              </select>
+              <p className="text-slate-500 text-xs mt-1">This salesman sees the stockist's outstanding and collects payments. New invoices are credited to them by default.</p>
             </div>
             <div>
               <label className="text-slate-300 text-sm font-medium block mb-1.5">Address</label>

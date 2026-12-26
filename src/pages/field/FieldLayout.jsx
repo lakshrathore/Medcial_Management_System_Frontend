@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
 
 export default function FieldLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [hasActiveSession, setHasActiveSession] = useState(false);
   const [sessionId, setSessionId] = useState(null);
   const locationInterval = useRef(null);
@@ -92,10 +93,13 @@ export default function FieldLayout() {
     navigate('/login');
   };
 
+  const isManager = user?.role === 'manager';
   const navLinks = [
     { path: '/field', label: 'Home', icon: '🏠', end: true },
-    { path: '/field/session', label: 'Session', icon: hasActiveSession ? '🟢' : '📍' },
+    { path: '/field/session', label: hasActiveSession ? 'Checked in' : 'Check-in', icon: hasActiveSession ? '🟢' : '📍' },
     { path: '/field/visits', label: 'Visits', icon: '🤝' },
+    { path: '/field/orders', label: 'Orders', icon: '🛒' },
+    { path: '/field/more', label: 'Menu', icon: '☰', also: ['/field/customers', '/field/follow-ups', '/field/catalogue', '/field/expenses', '/field/collections', '/field/stock', '/field/leave', '/field/team'] },
   ];
 
   return (
@@ -108,8 +112,8 @@ export default function FieldLayout() {
             <div className="text-white text-sm font-semibold">{user?.name}</div>
             <div className="text-slate-400 text-xs flex items-center gap-1">
               {hasActiveSession ? (
-                <><span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse inline-block" /> Session Active</>
-              ) : 'Field Worker'}
+                <><span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse inline-block" /> Checked in · GPS on</>
+              ) : (isManager ? 'Manager' : 'Field Worker')}
             </div>
           </div>
         </div>
@@ -122,7 +126,7 @@ export default function FieldLayout() {
 
       {/* Content */}
       <main className="flex-1 overflow-auto pb-20">
-        <Outlet context={{ hasActiveSession, setHasActiveSession, sessionId, setSessionId, startLocationTracking, stopLocationTracking }} />
+        <Outlet context={{ hasActiveSession, setHasActiveSession, sessionId, setSessionId, startLocationTracking, stopLocationTracking, isManager }} />
       </main>
 
       {/* Bottom Nav (Mobile-first) */}
@@ -130,9 +134,9 @@ export default function FieldLayout() {
         {navLinks.map(link => (
           <NavLink key={link.path} to={link.path} end={link.end}
             className={({ isActive }) =>
-              `flex-1 flex flex-col items-center justify-center py-3 text-xs font-medium transition ${isActive ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'}`
+              `flex-1 min-w-0 flex flex-col items-center justify-center py-2.5 text-[10px] sm:text-xs font-medium transition ${isActive || link.also?.some((p) => pathname.startsWith(p)) ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'}`
             }>
-            <span className="text-xl mb-0.5">{link.icon}</span>
+            <span className="text-lg sm:text-xl mb-0.5">{link.icon}</span>
             {link.label}
           </NavLink>
         ))}

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../utils/api';
+import { localYmd, money, monthLabel } from '../../utils/fieldForce';
 
 export default function FieldDashboard() {
   const { user } = useAuth();
@@ -9,24 +10,31 @@ export default function FieldDashboard() {
   const [todayPlans, setTodayPlans] = useState([]);
   const [todayVisits, setTodayVisits] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [due, setDue] = useState({ overdue: 0, today: 0 });
+  const [target, setTarget] = useState(null);
+  const [showProducts, setShowProducts] = useState(false);
   const navigate = useNavigate();
-  const today = new Date().toISOString().split('T')[0];
+  const today = localYmd();
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       try {
         const [p, v] = await Promise.all([
-          api.get('/visit-plans', { params: { date: today, status: 'planned' } }),
-          api.get('/field/visits', { params: { date_from: today, date_to: today } }),
+          api.get('/visit-plans', { params: { date: today, status: 'planned', worker_id: user.id } }),
+          api.get('/field/visits', { params: { date_from: today, date_to: today, worker_id: user.id } }),
         ]);
         setTodayPlans(p.data);
         setTodayVisits(v.data);
       } catch {}
+      api.get('/targets/my').then((r) => setTarget(r.data)).catch(() => {});
+      api.get('/follow-ups', { params: { status: 'open', worker_id: user.id } }).then((r) => {
+        setDue({ overdue: r.data.filter((x) => x.bucket === 'overdue').length, today: r.data.filter((x) => x.bucket === 'today').length });
+      }).catch(() => {});
       setLoading(false);
     };
     load();
-  }, [today]);
+  }, [today, user.id]);
 
   return (
     <div className="p-4 max-w-lg mx-auto">
@@ -42,20 +50,77 @@ export default function FieldDashboard() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               {hasActiveSession ? (
-                <><span className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse inline-block" /><span className="text-green-400 font-semibold">Session Active</span></>
+                <><span className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse inline-block" /><span className="text-green-400 font-semibold">Checked in</span></>
               ) : (
-                <><span className="text-3xl">📍</span><span className="text-white font-semibold">No Active Session</span></>
+                <><span className="text-3xl">📍</span><span className="text-white font-semibold">Check-in nahi hua</span></>
               )}
             </div>
             <p className="text-slate-400 text-sm">
-              {hasActiveSession ? 'GPS tracking chal raha hai' : 'Field pe jaane ke liye session start karo'}
+              {hasActiveSession ? 'GPS tracking chal raha hai (duty time)' : 'Kaam shuru karne se pehle selfie ke saath check-in karo'}
             </p>
           </div>
           <button onClick={() => navigate('/field/session')}
             className={`px-4 py-2 rounded-xl text-sm font-medium transition ${hasActiveSession ? 'bg-green-600 hover:bg-green-700 text-white' : 'bg-blue-600 hover:bg-blue-700 text-white'}`}>
-            {hasActiveSession ? 'View' : 'Start'}
+            {hasActiveSession ? 'View' : 'Check-in'}
           </button>
         </div>
+      </div>
+
+      {/* Monthly target */}
+      {target && (target.mine?.target_amount || target.mine?.products?.length || target.team?.target) ? (
+        <div className="bg-slate-800 border border-slate-700 rounded-2xl p-4 mb-5">
+          <div className="flex items-center justify-between mb-2">
+            <div className="text-white font-semibold text-sm">🎯 Target · {monthLabel(target.month)}</div>
+            <span className="text-slate-500 text-[11px]">{target.basis === 'primary' ? 'on invoices' : 'on approved orders'}</span>
+          </div>
+          {[['Mera', target.mine && { target: target.mine.target_amount, achieved: target.mine.achieved, percent: target.mine.percent }],
+            ['Team', target.team && target.team.target ? target.team : null]].filter(([, v]) => v && v.target).map(([label, v]) => (
+            <div key={label} className="mb-2">
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-slate-300">{label}: {money(v.achieved)} / {money(v.target)}</span>
+                <span className={v.percent >= 100 ? 'text-emerald-300 font-semibold' : 'text-slate-300'}>{v.percent ?? 0}%</span>
+              </div>
+              <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
+                <div className={`h-full rounded-full ${v.percent >= 100 ? 'bg-emerald-500' : v.percent >= 60 ? 'bg-blue-500' : 'bg-amber-500'}`} style={{ width: `${Math.min(100, v.percent || 0)}%` }} />
+              </div>
+            </div>
+          ))}
+          {target.mine?.products?.length > 0 && (
+            <>
+              <button onClick={() => setShowProducts(!showProducts)} className="text-blue-300 text-xs">{showProducts ? 'Hide' : 'Show'} product targets ({target.mine.products.length})</button>
+              {showProducts && target.mine.products.map((p) => (
+                <div key={p.drug_id} className="flex justify-between text-xs py-1 border-t border-slate-700/60 mt-1">
+                  <span className="text-slate-300 truncate pr-2">{p.name}</span>
+                  <span className="text-slate-400 shrink-0">{p.target_qty ? `${p.achieved_qty}/${p.target_qty} pcs` : `${money(p.achieved_amount)}/${money(p.target_amount)}`} · {p.percent ?? 0}%</span>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {/* Quick links */}
+      <div className="grid grid-cols-2 gap-3 mb-5">
+        <button onClick={() => navigate('/field/follow-ups')} className="bg-slate-800 border border-slate-700 hover:border-slate-500 rounded-xl p-3 text-left">
+          <div className="text-white text-sm font-medium">📅 Follow-ups</div>
+          <div className="text-xs mt-0.5">
+            <span className={due.overdue ? 'text-red-300' : 'text-slate-400'}>{due.overdue} overdue</span>
+            <span className="text-slate-500"> · </span>
+            <span className={due.today ? 'text-amber-300' : 'text-slate-400'}>{due.today} aaj</span>
+          </div>
+        </button>
+        <button onClick={() => navigate('/field/orders?new=1')} className="bg-slate-800 border border-slate-700 hover:border-slate-500 rounded-xl p-3 text-left">
+          <div className="text-white text-sm font-medium">🛒 New order</div>
+          <div className="text-slate-400 text-xs mt-0.5">Customer / stockist ka order book karo</div>
+        </button>
+        <button onClick={() => navigate('/field/expenses')} className="bg-slate-800 border border-slate-700 hover:border-slate-500 rounded-xl p-3 text-left">
+          <div className="text-white text-sm font-medium">🧾 Expense claim</div>
+          <div className="text-slate-400 text-xs mt-0.5">TA / DA, receipt ke saath</div>
+        </button>
+        <button onClick={() => navigate('/field/leave')} className="bg-slate-800 border border-slate-700 hover:border-slate-500 rounded-xl p-3 text-left">
+          <div className="text-white text-sm font-medium">📝 Attendance & Leave</div>
+          <div className="text-slate-400 text-xs mt-0.5">Apni attendance dekhein, leave lein</div>
+        </button>
       </div>
 
       {/* Stats */}

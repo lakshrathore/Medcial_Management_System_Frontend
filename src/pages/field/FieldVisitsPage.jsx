@@ -1,7 +1,45 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useNavigate } from 'react-router-dom';
 import api from '../../utils/api';
 import toast from 'react-hot-toast';
+import { useAuth } from '../../context/AuthContext';
+import {
+  VISIT_PURPOSES, compressImage, customerType, fmtDate, localYmd,
+} from '../../utils/fieldForce';
+import { AddCustomerModal } from './FieldCustomersPage';
+
+// Products talked about in the visit (from the Drugs list): tap to add / remove
+function ProductPicker({ drugs, value, onChange }) {
+  const [q, setQ] = useState('');
+  const picked = new Set(value.map(String));
+  const needle = q.trim().toLowerCase();
+  const matches = needle ? drugs.filter((d) => !picked.has(String(d.id)) && d.name.toLowerCase().includes(needle)).slice(0, 8) : [];
+  return (
+    <div>
+      {value.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-2">
+          {value.map((idv) => {
+            const d = drugs.find((x) => String(x.id) === String(idv));
+            return (
+              <button key={idv} type="button" onClick={() => onChange(value.filter((v) => String(v) !== String(idv)))}
+                className="bg-blue-600/30 border border-blue-500 text-blue-100 text-xs px-2 py-1 rounded-full">{d?.name || idv} ✕</button>
+            );
+          })}
+        </div>
+      )}
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Product ka naam likhein…"
+        className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500" />
+      {matches.length > 0 && (
+        <div className="mt-1 bg-slate-900 border border-slate-700 rounded-xl overflow-hidden">
+          {matches.map((d) => (
+            <button key={d.id} type="button" onClick={() => { onChange([...value, d.id]); setQ(''); }}
+              className="w-full text-left px-3 py-2 text-sm text-slate-200 hover:bg-slate-700">{d.name}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Samples from the MR's own stock: rows of { drug_id, qty }
 function SamplePicker({ stock, rows, setRows }) {
@@ -46,7 +84,12 @@ const OUTCOME_OPTIONS = [
 ];
 
 export default function FieldVisitsPage() {
+  const navigate = useNavigate();
   const { hasActiveSession, sessionId } = useOutletContext();
+  const { user } = useAuth();
+  const [drugs, setDrugs] = useState([]);
+  const [addingCustomer, setAddingCustomer] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [visits, setVisits] = useState([]);
   const [plans, setPlans] = useState([]);
   const [doctors, setDoctors] = useState([]);
@@ -56,7 +99,7 @@ export default function FieldVisitsPage() {
   const [gettingLocation, setGettingLocation] = useState(false);
   const [arrivalTimer, setArrivalTimer] = useState('');
   const timerRef = useRef(null);
-  const today = new Date().toISOString().split('T')[0];
+  const today = localYmd();
   const [myStock, setMyStock] = useState(null);
   const [sampleList, setSampleList] = useState([]); // rows for a new visit
   const [editSamples, setEditSamples] = useState(null); // { visit, rows } while changing samples of a visit
@@ -68,6 +111,7 @@ export default function FieldVisitsPage() {
     doctor_feedback: '', notes: '',
     arrival_lat: '', arrival_lng: '',
     distance_from_prev_km: '', travel_time_minutes: '',
+    purpose: '', products_discussed: [], next_follow_up: '',
   });
 
   useEffect(() => {
@@ -84,12 +128,14 @@ export default function FieldVisitsPage() {
     setLoading(true);
     try {
       const [v, p, d] = await Promise.all([
-        api.get('/field/visits', { params: { date_from: today, date_to: today } }),
-        api.get('/visit-plans', { params: { date: today, status: 'planned' } }),
+        // own visits / plans only (a manager would otherwise get the whole team's)
+        api.get('/field/visits', { params: { date_from: today, date_to: today, worker_id: user.id } }),
+        api.get('/visit-plans', { params: { date: today, status: 'planned', worker_id: user.id } }),
         api.get('/doctors'),
       ]);
       setVisits(v.data); setPlans(p.data); setDoctors(d.data);
     } catch {}
+    api.get('/drugs').then((r) => setDrugs(r.data)).catch(() => {});
     api.get('/sample-stock/my').then((r) => setMyStock(r.data)).catch(() => setMyStock(null));
     setLoading(false);
   };
@@ -146,6 +192,9 @@ export default function FieldVisitsPage() {
       distance_from_prev_km: distKm,
       travel_time_minutes: travelMin > 0 ? travelMin : '',
       samples_given: plan?.sample_products || '',
+      purpose: plan?.purpose || '',
+      products_discussed: [],
+      next_follow_up: '',
     }));
     setSampleList([{ drug_id: '', qty: '' }]);
     setGettingLocation(false);
@@ -153,7 +202,7 @@ export default function FieldVisitsPage() {
   };
 
   const handleRecordArrival = async () => {
-    if (!form.doctor_id) return toast.error('Doctor select karo');
+    if (!form.doctor_id) return toast.error('Customer select karo');
     try {
       const picked = sampleRows(sampleList);
       const r = await api.post('/field/visits', {
@@ -161,7 +210,7 @@ export default function FieldVisitsPage() {
         ...form,
         ...(picked.length ? { samples: picked } : {}),
       });
-      const newVisit = { id: r.data.id, doctor_id: form.doctor_id, arrival_time: new Date().toISOString(), arrival_lat: form.arrival_lat, arrival_lng: form.arrival_lng, outcome: form.outcome };
+      const newVisit = { id: r.data.id, doctor_id: form.doctor_id, arrival_time: new Date().toISOString(), arrival_lat: form.arrival_lat, arrival_lng: form.arrival_lng, outcome: form.outcome, has_photo: false };
       const doc = doctors.find(d => String(d.id) === String(form.doctor_id));
       if (doc) { newVisit.doctor_name = doc.name; newVisit.clinic_name = doc.clinic_name; }
       setActiveVisit(newVisit);
@@ -179,6 +228,21 @@ export default function FieldVisitsPage() {
       setActiveVisit(null);
       loadData();
     } catch (err) { toast.error('Error'); }
+  };
+
+  // Optional visit photo (back camera), private: only the MR, their manager and the admin can open it
+  const uploadPhoto = async (visitId, file) => {
+    if (!file) return;
+    setPhotoBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('photo', await compressImage(file, 1600));
+      await api.post(`/field/visits/${visitId}/photo`, fd);
+      toast.success('Photo save ho gayi 📷');
+      setActiveVisit((v) => (v && v.id === visitId ? { ...v, has_photo: true } : v));
+      loadData();
+    } catch (err) { toast.error(err.response?.data?.message || 'Photo upload nahi hui'); }
+    setPhotoBusy(false);
   };
 
   // Change the samples of a visit (during or after it)
@@ -217,7 +281,7 @@ export default function FieldVisitsPage() {
 
   return (
     <div className="p-4 max-w-lg mx-auto">
-      <h1 className="text-xl font-bold text-white mb-4">Doctor Visits</h1>
+      <h1 className="text-xl font-bold text-white mb-4">Visits (DCR)</h1>
 
       {/* My sample stock */}
       {myStock && (myStock.assigned > 0 || myStock.items?.length > 0) && (
@@ -257,6 +321,11 @@ export default function FieldVisitsPage() {
             className="w-full bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition mt-2">
             🧪 Samples diye{activeVisit.samples_given ? `: ${activeVisit.samples_given}` : ''}
           </button>
+          <label className={`w-full bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition mt-2 cursor-pointer ${photoBusy ? 'opacity-50 pointer-events-none' : ''}`}>
+            <input type="file" accept="image/*" capture="environment" className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; uploadPhoto(activeVisit.id, f); }} />
+            {photoBusy ? 'Upload ho raha hai…' : activeVisit.has_photo ? '📷 Photo badlein' : '📷 Photo lein (optional)'}
+          </label>
           <button onClick={handleDepart}
             className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition mt-2">
             <span className="text-xl">🚶</span> Nikal Raha Hoon
@@ -310,7 +379,7 @@ export default function FieldVisitsPage() {
                     <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0 mt-0.5"
                       style={{ background: getOutcomeColor(v.outcome) }}>{visits.length - i}</div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-white text-sm font-medium">{v.doctor_name}</div>
+                      <div className="text-white text-sm font-medium">{customerType(v.customer_type).icon} {v.doctor_name}</div>
                       <div className="text-slate-400 text-xs">{v.clinic_name}</div>
                       <div className="flex flex-wrap gap-2 text-xs text-slate-500 mt-1">
                         <span>🕐 {new Date(v.arrival_time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
@@ -318,7 +387,11 @@ export default function FieldVisitsPage() {
                         {v.distance_from_prev_km > 0 && <span>📍 {v.distance_from_prev_km} km</span>}
                         {v.travel_time_minutes > 0 && <span>🚗 {v.travel_time_minutes} min travel</span>}
                       </div>
+                      {v.purpose && <div className="text-slate-300 text-xs mt-1">🎯 {v.purpose}</div>}
+                      {v.products_discussed?.length > 0 && <div className="text-slate-300 text-xs">💬 {v.products_discussed.map((x) => x.name).join(', ')}</div>}
                       {v.samples_given && <div className="text-blue-400 text-xs mt-1">🧪 {v.samples_given}</div>}
+                      {v.next_follow_up && <div className="text-amber-300 text-xs">📅 Follow-up {fmtDate(v.next_follow_up)}</div>}
+                      {v.has_photo && <div className="text-slate-500 text-xs">📷 Photo</div>}
                       {v.arrival_time && String(v.arrival_time).slice(0, 10) === today && (
                         <button onClick={() => openEditSamples(v)} className="text-xs text-slate-400 hover:text-blue-300 mt-1">✎ Samples badlein</button>
                       )}
@@ -329,6 +402,7 @@ export default function FieldVisitsPage() {
                     <span className="text-xs font-semibold" style={{ color: getOutcomeColor(v.outcome) }}>
                       {OUTCOME_OPTIONS.find(o => o.value === v.outcome)?.label || v.outcome}
                     </span>
+                    <button onClick={() => navigate(`/field/orders?new=1&customer=${v.doctor_id}&visit=${v.id}`)} className="block ml-auto mt-1 text-xs text-blue-300">🛒 Book order</button>
                   </div>
                 </div>
               </div>
@@ -360,11 +434,14 @@ export default function FieldVisitsPage() {
 
               {/* Doctor Select */}
               <div>
-                <label className="text-slate-300 text-sm font-medium block mb-1.5">Doctor *</label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-slate-300 text-sm font-medium">Customer *</label>
+                  <button type="button" onClick={() => setAddingCustomer(true)} className="text-blue-400 text-xs">➕ Naya customer</button>
+                </div>
                 <select value={form.doctor_id} onChange={e => setForm(p => ({ ...p, doctor_id: e.target.value }))}
                   className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500">
-                  <option value="">-- Doctor Select Karo --</option>
-                  {doctors.map(d => <option key={d.id} value={d.id}>{d.name} — {d.clinic_name || 'No clinic'}</option>)}
+                  <option value="">-- Customer chunein --</option>
+                  {doctors.map(d => <option key={d.id} value={d.id}>{customerType(d.customer_type).icon} {d.name} — {d.clinic_name || d.city || customerType(d.customer_type).label}</option>)}
                 </select>
               </div>
 
@@ -375,6 +452,19 @@ export default function FieldVisitsPage() {
                   {form.distance_from_prev_km > 0 && ` · ${form.distance_from_prev_km} km from last`}
                 </div>
               )}
+
+              {/* DCR: purpose + products discussed */}
+              <div>
+                <label className="text-slate-300 text-sm font-medium block mb-1.5">Meeting ka purpose</label>
+                <input list="visit-purposes" value={form.purpose} onChange={e => setForm(p => ({ ...p, purpose: e.target.value }))}
+                  placeholder="e.g. Product detailing"
+                  className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500" />
+                <datalist id="visit-purposes">{VISIT_PURPOSES.map((x) => <option key={x} value={x} />)}</datalist>
+              </div>
+              <div>
+                <label className="text-slate-300 text-sm font-medium block mb-1.5">Products discuss kiye</label>
+                <ProductPicker drugs={drugs} value={form.products_discussed} onChange={(v) => setForm(p => ({ ...p, products_discussed: v }))} />
+              </div>
 
               {/* Samples (from the MR's stock; stock goes down automatically) */}
               <div>
@@ -410,6 +500,13 @@ export default function FieldVisitsPage() {
               </div>
 
               <div>
+                <label className="text-slate-300 text-sm font-medium block mb-1.5">Next follow-up date</label>
+                <input type="date" min={today} value={form.next_follow_up} onChange={e => setForm(p => ({ ...p, next_follow_up: e.target.value }))}
+                  className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500" />
+                <p className="text-slate-500 text-xs mt-1">Ye date Follow-ups tab mein yaad dilayegi.</p>
+              </div>
+
+              <div>
                 <label className="text-slate-300 text-sm font-medium block mb-1.5">Notes</label>
                 <textarea rows={2} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
                   className="w-full bg-slate-700 border border-slate-600 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500 resize-none"
@@ -424,6 +521,15 @@ export default function FieldVisitsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {addingCustomer && (
+        <AddCustomerModal onClose={() => setAddingCustomer(false)}
+          onSaved={(c) => {
+            setAddingCustomer(false);
+            setDoctors((list) => [...list, { id: c.id, name: c.name, customer_type: c.customer_type, clinic_name: c.clinic_name, city: c.city }]);
+            setForm((p) => ({ ...p, doctor_id: c.id }));
+          }} />
       )}
 
       {/* Change samples of a visit */}

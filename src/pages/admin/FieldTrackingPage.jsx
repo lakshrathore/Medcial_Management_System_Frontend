@@ -104,8 +104,8 @@ export default function FieldTrackingPage() {
 
   const loadWorkers = async () => {
     try {
-      const r = await api.get('/workers', { params: { role: 'field_worker' } });
-      setWorkers(r.data);
+      const r = await api.get('/workers');
+      setWorkers(r.data.filter((w) => w.role === 'field_worker' || w.role === 'manager'));
     } catch {}
   };
 
@@ -341,7 +341,15 @@ export default function FieldTrackingPage() {
                           {v.travel_time_minutes > 0 && <span>🚗 {v.travel_time_minutes} min travel</span>}
                           <span style={{ color: OUTCOME_COLORS[v.outcome] }} className="font-medium">{v.outcome?.replace('_', ' ')}</span>
                         </div>
+                        {v.purpose && <div className="text-xs text-slate-300 mt-0.5">🎯 {v.purpose}</div>}
+                        {v.products_discussed?.length > 0 && <div className="text-xs text-slate-400">💬 {v.products_discussed.map((x) => x.name).join(', ')}</div>}
                         {v.samples_given && <div className="text-xs text-slate-400 mt-0.5">Samples: {v.samples_given}</div>}
+                        {v.next_follow_up && <div className="text-xs text-amber-300">📅 Follow-up {String(v.next_follow_up).slice(0, 10)}{v.follow_up_done_at ? ' ✓' : ''}</div>}
+                        {v.has_photo && (
+                          <button className="text-xs text-blue-400 hover:underline" onClick={async () => {
+                            try { const r = await api.get(`/field/visits/${v.id}/photo`); window.open(r.data.url, '_blank', 'noopener'); } catch { toast.error('Photo not available'); }
+                          }}>📷 Visit photo</button>
+                        )}
                         {v.doctor_feedback && <div className="text-xs text-slate-400 italic">"{v.doctor_feedback}"</div>}
                       </div>
                     </div>
